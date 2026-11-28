@@ -48,6 +48,11 @@ def block(p):
     return dict(base=out[0], size=out[1], loc=("device", "host")[out[2]], last_op=out[3], uses=out[4])
 
 
+# give idle cached large chunks back to the backend (and vmemd); blocks until their last work is done
+def trim():
+    _lib.vmem_trim()
+
+
 # bytes: live tensors, cached, backend on device, backend on host (-1 = unknown)
 def info():
     out = (ctypes.c_longlong * 4)()

@@ -42,7 +42,7 @@ bin/libtorchvmem.so: torch/alloc.cpp $(DEPS)
 # PY: python with torch (torch/.venv by default)
 PY ?= torch/.venv/bin/python
 test-torch: bin/libtorchvmem.so
-	cd torch && for b in cuda uvm vmem; do for t in check test_moves test_streams test_harness; do \
+	cd torch && for b in cuda uvm vmem; do for t in check test_moves test_streams test_harness test_cache test_spill; do \
 		VMEM_BACKEND=$$b ../$(PY) $$t.py || exit 1; done; done
 
 bin/vmemd: daemon/vmemd.cpp src/protocol.h src/backend.h

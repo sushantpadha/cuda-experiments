@@ -2,7 +2,9 @@
 // - backend from VMEM_BACKEND=vmem|uvm|cuda (default vmem); vmem talks to vmemd at VMEM_DAEMON if one runs
 // - large (> 1 MiB): one backend chunk per tensor, rounded to the granularity; can move (evict/prefetch)
 // - small (<= 1 MiB): power-of-two slots carved from one granularity chunk; never move
-// - free never returns memory: the block goes to a cache keyed by size
+// - free puts the block in a cache keyed by size; large cached bytes above VMEM_CACHE_MIB (default 512) are destroyed
+//   at free once their last work is done, so a tenant does not keep idle VRAM forever
+// - a new chunk that lands on host while cached chunks exist: drop the cache, retry (dead cached blocks hold the VRAM)
 // v2 (events):
 // - free records an event on the tensor's stream; reuse on another stream waits for it on the GPU, host never blocks
 // - destroy and move wait for that block's event only, not for the whole device
@@ -44,7 +46,7 @@ std::mutex mu;
 std::unique_ptr<Backend> be;
 std::map<uintptr_t, Block> live;                 // ordered, so any address inside a block finds it
 std::map<size_t, std::vector<Block>> cache;      // free blocks by size
-size_t live_bytes = 0, cached_bytes = 0;
+size_t live_bytes = 0, cached_bytes = 0, cached_large = 0, cache_cap = 512ull << 20;
 
 [[noreturn]] void die(const char *what) {
     fprintf(stderr, "torch-vmem: %s\n", what);
@@ -73,23 +75,32 @@ void init() {
     else if (!strcmp(k, "uvm")) be = std::make_unique<UvmBackend>();
     else if (!strcmp(k, "cuda")) be = std::make_unique<CudaBackend>();
     else die("VMEM_BACKEND must be vmem, uvm or cuda");
+    if (const char *m = getenv("VMEM_CACHE_MIB")) cache_cap = strtoull(m, nullptr, 10) << 20;
     const char *d = getenv("VMEM_DAEMON");
     if (be->open({0, d ? d : "/tmp/vmemd.sock", "torch-vmem", false}) != Status::Ok) die(be->last_error().c_str());
 }
 
-// destroy every cached large block; true if any went
-bool trim() {
+void destroy(Block &b) {
+    cached_bytes -= b.c.size;
+    cached_large -= b.c.size;
+    be->destroy(b.c);
+    if (b.ev) cudaEventDestroy(b.ev);
+}
+
+// destroy cached large blocks until at most `keep` bytes stay. wait = block on busy ones, else skip them; true if any went
+bool trim(size_t keep = 0, bool wait = true) {
     bool any = false;
-    for (auto it = cache.begin(); it != cache.end();) {
-        if (it->first <= kSmallMax) { ++it; continue; }
-        for (Block &b : it->second) {
-            wait_idle(b, false);
-            cached_bytes -= b.c.size;
-            be->destroy(b.c);
-            if (b.ev) cudaEventDestroy(b.ev);
+    for (auto it = cache.begin(); it != cache.end() && cached_large > keep;) {
+        auto &list = it->second;
+        for (size_t i = 0; it->first > kSmallMax && i < list.size() && cached_large > keep;) {
+            Block &b = list[i];
+            if (!wait && b.recorded && cudaEventQuery(b.ev) != cudaSuccess) { ++i; continue; }
+            if (wait) wait_idle(b, false);
+            destroy(b);
+            list.erase(list.begin() + i);
             any = true;
         }
-        it = cache.erase(it);
+        it = list.empty() ? cache.erase(it) : std::next(it);
     }
     return any;
 }
@@ -97,6 +108,11 @@ bool trim() {
 bool create(size_t size, Chunk &c) {
     Status s = be->create(size, c);
     if (s == Status::NoMemory && trim()) s = be->create(size, c);
+    // landed on host while idle cached chunks hold memory: free them, try again for the device
+    if (s == Status::Ok && c.loc == Loc::Host && cached_large && trim()) {
+        be->destroy(c);
+        s = be->create(size, c);
+    }
     return s == Status::Ok;
 }
 
@@ -105,13 +121,15 @@ void *alloc(size_t size, cudaStream_t stream) {
     size_t g = be->granularity();
     bool small = size <= kSmallMax;
     size_t sz = small ? std::bit_ceil(std::max(size, kMinObj)) : (size + g - 1) / g * g;
-    auto &list = cache[sz];
-    if (list.empty()) {
+    if (cache[sz].empty()) {
         Chunk c;
         if (!create(small ? g : sz, c)) return nullptr;   // PyTorch raises its out-of-memory error
-        for (size_t off = 0; off < c.size; off += sz) list.push_back({{(char *)c.ptr + off, sz, c.loc}, stream});
+        auto &l = cache[sz];   // create() may trim, which erases map entries: look up again
+        for (size_t off = 0; off < c.size; off += sz) l.push_back({{(char *)c.ptr + off, sz, c.loc}, stream});
         cached_bytes += c.size;
+        if (!small) cached_large += c.size;
     }
+    auto &list = cache[sz];
     // prefer a block last used on this stream: stream order makes it safe with no wait
     size_t i = list.size() - 1;
     for (size_t j = list.size(); j-- > 0;)
@@ -125,6 +143,7 @@ void *alloc(size_t size, cudaStream_t stream) {
     b.uses = 0;
     live_bytes += sz;
     cached_bytes -= sz;
+    if (!small) cached_large -= sz;
     live[(uintptr_t)b.c.ptr] = b;
     return b.c.ptr;
 }
@@ -173,7 +192,15 @@ extern "C" void vmem_free(void *p, ssize_t, int, cudaStream_t stream) {
     b.stream = stream;
     live_bytes -= b.c.size;
     cached_bytes += b.c.size;
+    if (!b.small()) cached_large += b.c.size;
     cache[b.c.size].push_back(b);
+    if (cached_large > cache_cap) trim(cache_cap, false);   // never blocks the host on free
+}
+
+// give every idle cached large chunk back to the backend (and so to vmemd); blocks until their work is done
+extern "C" void vmem_trim() {
+    std::lock_guard<std::mutex> g(mu);
+    if (be) trim();
 }
 
 // ---- C ABI: harness and hints (torchvmem.py) ----

@@ -46,11 +46,17 @@ The allocator reuses the `libvmem` backends (`../src/backends/`) as they are, bu
 
 - A tensor larger than 1 MiB gets its own backend chunk, rounded up to 2 MiB. Only these chunks can move later.
 - A tensor of 1 MiB or less gets a power-of-two slot inside a shared 2 MiB chunk. Slots never move.
-- Free never gives memory back. The block goes to a cache, and the next tensor of that size reuses it. Without the cache, every tensor would cost a `cuMemCreate` call (0.2 to 0.6 ms).
+- Free puts the block in a cache, and the next tensor of that size reuses it. Without the cache, every tensor would cost a `cuMemCreate` call (0.2 to 0.6 ms).
+- The cache keeps at most `VMEM_CACHE_MIB` of large blocks (default 512). Above that, free destroys cached blocks whose work is done, so a tenant does not hold idle VRAM forever. `tv.trim()` drops all of them.
 - When the backend runs out of memory, the allocator destroys the cached large chunks and tries once more.
+- The `vmem` backend does not fail when VRAM is full; it places the chunk on host. So when a new chunk lands on host while cached chunks exist, the allocator drops the cache and tries again for the device.
 - One mutex guards everything, because the autograd thread allocates too.
 
-**Test: `check.py`.** A small MLP trains for 5 steps on the GPU and on the CPU. The losses must match (0.517937 vs. 0.517936), and a second run must not grow the live bytes.
+**Tests.**
+
+- `check.py` trains a small MLP for 5 steps on the GPU and on the CPU. The losses must match (0.517937 vs. 0.517936), and a second run must not grow the live bytes.
+- `test_cache.py` frees twenty large tensors of different sizes with a 64 MiB cap. The cache must stay near the cap, and `tv.trim()` must empty it.
+- `test_spill.py` (`vmem` only) fills most of the VRAM with one tensor, frees it, and asks for a slightly smaller one. The new tensor must land on the device, not on host. It fails without the retry.
 
 ## Phase 2: reuse without stalls
 
@@ -120,6 +126,8 @@ with h:
 | `alloc.cpp` | 1-3 | The allocator, built into `bin/libtorchvmem.so` |
 | `torchvmem.py` | 1, 3 | `install()`, the direct calls, and `Harness`, `Policy`, `Op` |
 | `check.py` | 1 | Trains to the CPU's loss, no leak |
+| `test_cache.py` | 1 | Cache stays under its cap; `tv.trim()` empties it |
+| `test_spill.py` | 1 | A dead cached block does not push a new tensor to host |
 | `test_streams.py` | 2 | Cross-stream reuse waits |
 | `test_moves.py` | 3 | Evict, compute on host, prefetch |
 | `test_harness.py` | 3 | Worst-case policy still trains correctly |
@@ -138,6 +146,7 @@ with h:
 - A policy must not evict a tensor that a later, already-queued op still uses. The harness only knows about ops it has seen.
 - Small-tensor chunks are never destroyed, and small tensors never move.
 - A cached chunk keeps its location, so a new tensor can get a host chunk from the cache and stay there.
+- In local mode (no `vmemd`) nothing caps pinned host memory. A model much larger than VRAM spills until the OOM killer stops it. Run anything that spills under `vmemd` with `dram_limit_mib` set in its config.
 - `torch.cuda.memory_allocated()` and the other memory stats fail with a pluggable allocator. Use `tv.info()` or `scripts/memtrace.py`.
 - Every large tensor is rounded up to 2 MiB.
 - The harness costs a Python call per op. We have not measured it.
@@ -162,5 +171,7 @@ Testing:
 Benchmarking (6B):
 
 - [ ] Pick one training script that fits in VRAM and one that does not.
+- [ ] Run every case that spills under `vmemd` with a DRAM limit (`dram_limit_mib` in `daemon/vmemd.toml`); local mode has no host cap.
+- [ ] Set `VMEM_CACHE_MIB` per run and record it: a small cap returns memory sooner but recreates chunks every iteration.
 - [ ] Compare native PyTorch, native with `PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True`, and torch-vmem on `cuda`, `uvm`, `vmem`, and `vmem` with `vmemd`.
 - [ ] Record iteration time, peak VRAM, peak pinned DRAM and the 2 MiB rounding waste. Run each case 5 times and report the median and range.
