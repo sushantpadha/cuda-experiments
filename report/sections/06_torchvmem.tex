@@ -19,10 +19,13 @@
 \subsection{Design}
 \label{sec:tv-design}
 
+\TODO{Figure (diagram): two-stream timeline: a tensor is freed on stream A while its kernels are still queued, its block is reused on stream B, and B waits on the block's event.}
+
 \TODO{Describe the allocator: \libvmem backends and \vmemd reused, large tensors one chunk each, small ones in power-of-two slots, a size-keyed cache capped by \code{VMEM\_CACHE\_MIB}.}
 \TODO{Describe the CUDA event per block: reuse on another stream waits on the GPU, and destroy waits for one block only.}
 \TODO{Describe the harness: per-op read and write sets, last-use events through \code{vmem\_touch}, and policy hooks before and after each op; moves block the host.}
 \TODO{Add a figure of one op passing through the dispatch hook, the allocator and \vmemd.}
+\TODO{Table: per-block state kept by the allocator (last-use event, last op, uses, location) next to what the harness keeps in Python (the op trace of this and the last iteration).}
 
 \subsection{Results}
 \label{sec:tv-results}

@@ -9,6 +9,8 @@
 \subsection{Keep the address, change the backing}
 \label{sec:survey-va}
 
+\TODO{Figure (diagram): one virtual range whose physical backing moves from VRAM to host while the pointer stays the same.}
+
 \TODO{Idea: reserve a virtual range once and swap the physical memory behind it, so pointers stay valid while memory moves. Seen in Nixie and Prism (both on VMM). Applied: every \libvmem and \torchvmem chunk moves under a fixed address.}
 
 \subsection{One manager sees every tenant}
@@ -18,6 +20,8 @@
 
 \subsection{The tenant knows what is cheap to reclaim}
 \label{sec:survey-balloon}
+
+\TODO{Figure (diagram): the manager sets a target and the tenant gives back clean or idle memory to meet it (balloon inflate and deflate).}
 
 \TODO{Idea: ask the tenant to give memory back, because it knows which memory is clean or idle (Prism's ballooning, after VMware ESX). Applied: explicit hints in \libvmem, op read and write sets in \torchvmem.}
 \REF{Waldspurger, Memory resource management in VMware ESX Server, OSDI 2002}

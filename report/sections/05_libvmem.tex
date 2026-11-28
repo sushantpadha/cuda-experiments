@@ -70,6 +70,8 @@ on all three, so the baselines run the same code as \libvmem.
 \subsection{Implementation}
 \label{sec:lv-impl}
 
+\TODO{Figure (diagram): chunk life cycle as a state diagram: create on device or host (chosen by \vmemd), evict, prefetch, free; small objects packed in slabs never move.}
+
 \libvmem is a header-only C++ library of about 950 lines, and \vmemd is about
 480 lines of C++. We describe the parts that matter for the results.
 

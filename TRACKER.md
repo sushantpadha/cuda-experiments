@@ -27,11 +27,11 @@ Plan, design choices and hypotheses H1 to H3: `notes/pytorch-plan.md`. Basic ver
 
 - [ ] 7A Introduction: problem, goal, path taken and contributions; a source on shared-GPU usage
 - [ ] 7B Background: `cudaMalloc` paragraph; table of which calls block, with the VMM latency plots (data from 5A); UVM vs. VMM semantics table from the docs and our observations; whether `expandable_segments` is on by default; two sentences on MPS; how an OS swaps pages
-- [ ] 7C Survey: Nixie, Prism, gap table. "Other systems" is dropped unless MSched (4A) gets read
+- [ ] 7C Survey: four ideas taken from Nixie and Prism (keep the address, one manager, the tenant knows what to reclaim, move only idle memory), then the gap table
 - [ ] 7D First design: transparent tiered-memory idea, first VMM allocators, v0 primitives and the remap flaw (with a timeline figure), why not modify the driver
 - [ ] 7E `libvmem`: API, `vmemd` (with an architecture figure), results (needs 1Biv), where the gain comes from
-- [ ] 7F PyTorch: why PyTorch, the extension points, how `libvmem` plugs in (with a figure), 6B and 6C results; the rest of the plan as future work
-- [ ] 7G Limitations, conclusion and future work, then the abstract last
+- [ ] 7F torch-vmem (result section): why PyTorch, extension points, design (allocator, events, harness), 6B and 6C results
+- [ ] 7G Next steps (safe remap points, policies, 6D, 6E, 5B/5C), limitations, conclusion, then the abstract last
 - [ ] 7H References: verify every REF and add it to `report/references.bib`
 - [ ] 7I Slides: Beamer talk in `report/`, built from the finished report
 

@@ -4,6 +4,8 @@
 \subsection{CUDA memory: \code{cudaMalloc}, UVM and VMM}
 \label{sec:bg-models}
 
+\TODO{Figure (diagram): \code{cudaMalloc} (one call), UVM (one pointer, pages migrate on fault) and VMM (reserve, create, map and set access as separate steps), side by side.}
+
 CUDA provides two distinct mechanisms for managing GPU memory beyond
 \texttt{cudaMalloc}: Unified Memory (UVM, \texttt{cudaMallocManaged}) and the
 Virtual Memory Management API (VMM,
@@ -142,6 +144,8 @@ Per-kernel stall time and total wall-clock time will be measured for each.
 
 \subsection{PyTorch's caching allocator and expandable segments}
 \label{sec:bg-pytorch}
+
+\TODO{Figure (diagram): caching-allocator segments split into blocks, with free blocks in different segments that cannot merge, next to one expandable segment.}
 
 \TODO{Explain how the caching allocator splits segments into blocks and why blocks in different segments cannot merge.}
 \TODO{Explain what \code{expandable\_segments} changes: one large VA reservation, physical pages mapped on demand, so frees can merge.}

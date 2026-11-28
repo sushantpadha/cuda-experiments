@@ -11,10 +11,14 @@
 \subsection{Goal}
 \label{sec:intro-goal}
 
+\TODO{Figure (diagram): several processes on one GPU, each chunk in VRAM or in pinned host DRAM, kernels reading host chunks over PCIe.}
+
 \TODO{State the goal: treat VRAM and host DRAM as one tiered memory, shared across processes in time and space, from userspace only.}
 
 \subsection{Path taken and contributions}
 \label{sec:intro-path}
+
+\TODO{Figure (diagram): the path as three boxes (transparent remap, \libvmem with \vmemd, \torchvmem), each with what it taught us and why we moved on.}
 
 \TODO{Summarize the three stages in three sentences: transparent remap, then the \libvmem library, then \torchvmem in PyTorch.}
 \TODO{List the contributions once the results are settled.}

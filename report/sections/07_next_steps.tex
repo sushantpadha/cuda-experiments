@@ -4,6 +4,8 @@
 \subsection{Safe points for a remap}
 \label{sec:next-remap}
 
+\TODO{Table and figure: one row per method with the event it gives (enqueue, start or finish), whether the host blocks, whether the stream stalls, and whether it is safe for a remap; plus a diagram of the stream gate (a wait on a flag before the op, a worker remaps, then writes the flag).}
+
 \TODO{State the problem: a remap is a host call with no stream argument, so the allocator needs moments when no queued kernel uses the chunk.}
 \TODO{List the candidate methods in the order the review ranks them (event polling, host callbacks, stream memory-op gates, CUPTI, PyTorch hooks above the op level, two-phase moves).}
 
