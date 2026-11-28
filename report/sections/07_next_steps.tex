@@ -1,0 +1,29 @@
+\section{Next steps}
+\label{sec:next}
+
+\subsection{Safe points for a remap}
+\label{sec:next-remap}
+
+\TODO{State the problem: a remap is a host call with no stream argument, so the allocator needs moments when no queued kernel uses the chunk.}
+\TODO{List the candidate methods in the order the review ranks them (event polling, host callbacks, stream memory-op gates, CUPTI, PyTorch hooks above the op level, two-phase moves).}
+
+\subsection{Eviction and prefetch policies}
+\label{sec:next-policy}
+
+\TODO{Describe the policy steps beyond 6C: eviction under pressure to a device budget, victims by next use from the previous iteration's trace, clean eviction using the schema's write sets.}
+
+\subsection{Moves that do not block}
+\label{sec:next-async}
+
+\TODO{Describe non-blocking evict and prefetch (tracker 6D) and what they need from the safe-point work above.}
+
+\subsection{Reclaim across tenants}
+\label{sec:next-reclaim}
+
+\TODO{Describe how \vmemd would ask a running \torchvmem process for VRAM, and the process evicts idle tensors at its next op (tracker 6E).}
+
+\subsection{UVM against VMM}
+\label{sec:next-uvm}
+
+\TODO{List the planned UVM vs.\ VMM experiments (tracker 5B, 5C) and the question each answers.}
+\REF{\code{torch.autograd.graph.save\_on\_cpu} docs}

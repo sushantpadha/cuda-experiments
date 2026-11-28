@@ -1,0 +1,32 @@
+\section{\torchvmem: \libvmem inside PyTorch}
+\label{sec:torchvmem}
+
+\subsection{Why PyTorch}
+\label{sec:tv-why}
+
+\TODO{Explain that each PyTorch op names the tensors it reads and writes on the host before its kernels run, which CUDA alone never does.}
+\TODO{State the three hypotheses against vanilla PyTorch: capacity (H1), evict and prefetch (H2), multi-tenant broker (H3); and the guarantees (a miss is slow, never a crash; addresses stay; small overhead when the model fits).}
+
+\subsection{PyTorch extension points}
+\label{sec:tv-api}
+
+\TODO{Describe \code{CUDAPluggableAllocator}: every CUDA allocation goes through two C functions, and PyTorch's memory stats stop working.}
+\TODO{Describe \code{TorchDispatchMode} and the CUDA sanitizer's per-op read and write sets.}
+\TODO{Say in one sentence why we did not use \code{MemPool} with \code{no\_split} (routes only the current thread) or a C++ extension.}
+\REF{PyTorch docs for \code{CUDAPluggableAllocator} and \code{MemPool}}
+\REF{PyTorch docs for \code{TorchDispatchMode}}
+
+\subsection{Design}
+\label{sec:tv-design}
+
+\TODO{Describe the allocator: \libvmem backends and \vmemd reused, large tensors one chunk each, small ones in power-of-two slots, a size-keyed cache capped by \code{VMEM\_CACHE\_MIB}.}
+\TODO{Describe the CUDA event per block: reuse on another stream waits on the GPU, and destroy waits for one block only.}
+\TODO{Describe the harness: per-op read and write sets, last-use events through \code{vmem\_touch}, and policy hooks before and after each op; moves block the host.}
+\TODO{Add a figure of one op passing through the dispatch hook, the allocator and \vmemd.}
+
+\subsection{Results}
+\label{sec:tv-results}
+
+\TODO{Describe the setup: workloads that fit and do not fit in VRAM, baselines (native allocator, native with \code{expandable\_segments}, \torchvmem on cuda, uvm, vmem, vmem with \vmemd), metrics (iteration time, peak VRAM, peak pinned DRAM), 5 runs each.}
+\TODO{Report overhead when the model fits, and spill against out of memory when it does not (tracker 6B).}
+\TODO{Report the simple blocking-hint policy against the same hints on UVM (tracker 6C), or state that it was not run.}

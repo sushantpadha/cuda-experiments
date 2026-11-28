@@ -1,30 +1,28 @@
 \section{Survey}
 \label{sec:survey}
 
-\subsection{Nixie}
-\label{sec:survey-nixie}
-
-\TODO{Summarize Nixie's idea: swap whole apps in and out of VRAM over time, on VMM, transparently.}
-\TODO{List what we learned from it and what it lacks: temporal only, whole app moved, no per-buffer hints, no tuned-UVM baseline.}
+\TODO{Introduce the surveyed systems in one paragraph (Nixie, Prism, and UVM-based offload), then give the ideas we took from them, one subsection each.}
+\TODO{End the section with a table: rows are Nixie, Prism, plain UVM, tuned UVM; columns are time sharing, space sharing, general workloads, userspace, per-buffer control.}
 \REF{Nixie paper (arXiv 2601.11743, OSDI 2026)}
-
-\subsection{Prism}
-\label{sec:survey-prism}
-
-\TODO{Summarize Prism's idea: memory ballooning on VMM inside LLM serving engines, giving both time and space sharing.}
-\TODO{Explain why it works: the engine knows which memory is clean (weights) and which can be freed (finished KV cache).}
-\TODO{List what it lacks: it works only inside an LLM serving engine.}
 \REF{Prism paper (OSDI 2026, arXiv 2505.04021)}
 
-\subsection{Other systems}
-\label{sec:survey-other}
+\subsection{Keep the address, change the backing}
+\label{sec:survey-va}
 
-\TODO{One paragraph on MSched, GMLake and DNN offload work (DeepUM, vDNN, SwapAdvisor), or drop this subsection.}
-\REF{MSched (arXiv 2512.24637)}
-\REF{GMLake paper}
-\REF{DeepUM, vDNN, SwapAdvisor papers}
+\TODO{Idea: reserve a virtual range once and swap the physical memory behind it, so pointers stay valid while memory moves. Seen in Nixie and Prism (both on VMM). Applied: every \libvmem and \torchvmem chunk moves under a fixed address.}
 
-\subsection{Gaps}
-\label{sec:survey-gaps}
+\subsection{One manager sees every tenant}
+\label{sec:survey-manager}
 
-\TODO{Add a table: rows are Nixie, Prism, plain UVM, tuned UVM; columns are time sharing, space sharing, general workloads, userspace, per-buffer control.}
+\TODO{Idea: a central manager that sees all tenants decides who gets memory. Seen in Nixie (daemon) and Prism (kvcached plus scheduler). Applied: \vmemd.}
+
+\subsection{The tenant knows what is cheap to reclaim}
+\label{sec:survey-balloon}
+
+\TODO{Idea: ask the tenant to give memory back, because it knows which memory is clean or idle (Prism's ballooning, after VMware ESX). Applied: explicit hints in \libvmem, op read and write sets in \torchvmem.}
+\REF{Waldspurger, Memory resource management in VMware ESX Server, OSDI 2002}
+
+\subsection{Move memory only when it is idle}
+\label{sec:survey-idle}
+
+\TODO{Idea: move memory only at points where nothing uses it. Seen in Nixie (whole app swapped while idle) and Prism (KV pages freed after requests end). Applied: memory in use never moves; \torchvmem moves a block after its last-use event.}

@@ -211,5 +211,5 @@ next. It can refuse a move, but it cannot choose which buffer to evict,
 because a general CUDA program never says which buffers its kernels touch.
 The application must place every hint by hand, and each hint waits for the
 whole process to go idle. A framework that knows which tensors each operation
-reads and writes can supply this information. \Cref{sec:pytorch} describes
-our plan to get it from PyTorch.
+reads and writes can supply this information. \Cref{sec:torchvmem} describes
+\torchvmem, which gets it from PyTorch.

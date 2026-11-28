@@ -1,0 +1,6 @@
+\section{Limitations}
+\label{sec:limitations}
+
+\TODO{Collect all caveats here: single runs, one laptop GPU, no MPS runs with \libvmem or \torchvmem.}
+\TODO{List the design limits: 2 MiB move unit, no access information, pinned host memory cannot swap, host reads limited to about 13 GB/s.}
+\TODO{List the \torchvmem limits: memory stats calls fail, \code{record\_stream} is ignored, small tensors never move, moves block. List the PyTorch blind spots: \code{torch.compile}, CUDA graphs and NCCL memory never move.}
