@@ -20,6 +20,7 @@ Plan, design choices and hypotheses H1 to H3: `notes/pytorch-plan.md`. Basic ver
 
 - [ ] 6B PyTorch on `libvmem`, no hints: C ABI `.so` (`alloc`, `free`, `evict`, `prefetch`, `where`), LargePool chunk cache, one mutex, loaded with `CUDAPluggableAllocator`. Run one script on `cuda`, `uvm`, `vmem` and `vmem` + `vmemd`: overhead when it fits, spill or out of memory when it does not
 - [ ] 6C Simple blocking hints: a `TorchDispatchMode` hook evicts tensors after their last use and prefetches a few ops ahead, from the previous iteration's order, on one workload larger than VRAM. Compare with the same hints on `uvm`
+- [~] 6F Safe remap points: find moments when the allocator may evict or prefetch a chunk with no queued kernel touching it (implicit kernel events or our own stream events). Survey the methods, rank them, then prototype the chosen one with a fuzz test. Brief: `libvmem/torch/NEXT.md`
 
 ## 7. Report (`report/`, top priority)
 
