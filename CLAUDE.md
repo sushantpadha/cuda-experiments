@@ -102,7 +102,8 @@ primitives/    v0 (done): src/vmem.cuh (per-process vmem::Manager), src/runner/ 
 libvmem/       allocator apps call (1B): src/libvmem.cuh (SmallPool, LargePool), src/backends/ (cuda, uvm, vmem),
                src/protocol.h + daemon/vmemd.cpp (vmemd broker), tests/ (test1.cu, test2.cu take the backend letter c u v d; workload.cuh: churn, gemm, image; daemon/ for vmemd, stress and workload tests; README.md describes, RESULTS.md measures), analysis/ (memtrace CSVs and plots: make trace-all, make plot-traces),
                torch/ (torch-vmem, 6B to 6D: alloc.cpp PyTorch allocator on the backends, torchvmem.py install + touch/evict/prefetch,
-               tests/ (test_*.py, README.md), README.md; venv with torch 2.14 cu130 in torch/.venv, untracked)
+               tests/ (test_*.py, README.md), bench/ (infer.py, sys.sh, run.py, summarize.py, README.md; results/ untracked),
+               README.md; venv with torch 2.14 cu130 in torch/.venv, untracked)
 scripts/       memtrace.py (samples VRAM, DRAM and log-line counts while any command runs -> CSV), memplot.py (overlays CSVs)
 TRACKER.md     authoritative goals, subgoals, status, current stage
 notes/         short human notes; notes/artifacts/ holds long-form research for Claude

@@ -16,7 +16,7 @@ Current stage (from 2026-11-16, about 1.5 months in total): PyTorch integration 
 
 Plan: `notes/pytorch-plan.md`. 6C, 6D and 6E build on each other in order.
 
-- [~] 6B `libvmem` as PyTorch's allocator: built and tested (libvmem/torch/alloc.cpp). Left: benchmark one script that fits in VRAM and one that does not, on every backend
+- [~] 6B `libvmem` as PyTorch's allocator: built and tested (libvmem/torch/alloc.cpp). Benchmark bigger than VRAM done (libvmem/torch/bench). Left: one script that fits in VRAM
 - [ ] 6Bi Allocator gives idle cached memory back before asking for a new chunk, so placement stays with the backend; then drop the host retry (alloc.cpp:create)
 - [~] 6C Safe remap points: evict or prefetch only when no queued kernel uses the chunk, called by hand (touch, then evict or prefetch). Methods ranked; next, prototype the two-phase move (libvmem/torch/NEXT.md)
 - [ ] 6D Generic `rebalance` call: under memory pressure, move idle blocks towards a device budget through 6C; the rule plugs in
@@ -75,3 +75,4 @@ Parked; IDs kept so other docs still resolve.
 - 2026-11-04: report restructured into eight sections (introduction, background, survey, first design, `libvmem`, PyTorch plan, limitations, conclusion), with red TODOs and REFs for every gap; BoxD dropped from it. Tracker cut to the report and 1Biv; other items parked.
 - 2026-11-16: final plan: a basic PyTorch integration (6B, 6C unparked) plus the report and Beamer slides (7I), in about one week. 6A, 6D, 6E, 5B and 5C stay parked as future work.
 - 2026-11-29: goal 6 reordered into a chain: safe remap points (6C), a generic `rebalance` call (6D), a workload study for its rule (6E), then the smart rule (6F, parked). The old simple hints and safe remap points merged into 6C, async moves into 6C, the trace study into 6E; reclaim renamed 6G.
+- 2026-11-30: 6B benchmark bigger than VRAM (inference, 8 GiB model, 4096 tokens, quiet machine). PyTorch's own offload 1.955 s per pass; `vmem` and `uvm` with hints 1.981 s, `vmem` at 40% less DRAM once a pinned host pool (`VMEM_HOST_POOL_MIB`) stopped each evict from pinning new memory (2.201 s before). Without hints `vmem` 11.3 s, `uvm` 3.8 s. Tests regrouped by streams and moves; out of memory now raises `torch.OutOfMemoryError`.
