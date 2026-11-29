@@ -18,7 +18,7 @@ Plan: `notes/pytorch-plan.md`. 6C, 6D and 6E build on each other in order.
 
 - [~] 6B `libvmem` as PyTorch's allocator: built and tested (libvmem/torch/alloc.cpp). Left: benchmark one script that fits in VRAM and one that does not, on every backend
 - [ ] 6Bi Allocator gives idle cached memory back before asking for a new chunk, so placement stays with the backend; then drop the host retry (alloc.cpp:create)
-- [~] 6C Safe remap points: evict or prefetch only when no queued kernel uses the chunk, whether a policy calls it or a hook does. Methods ranked; next, prototype the two-phase move (libvmem/torch/NEXT.md)
+- [~] 6C Safe remap points: evict or prefetch only when no queued kernel uses the chunk, called by hand (touch, then evict or prefetch). Methods ranked; next, prototype the two-phase move (libvmem/torch/NEXT.md)
 - [ ] 6D Generic `rebalance` call: under memory pressure, move idle blocks towards a device budget through 6C; the rule plugs in
 - [ ] 6E Workload study: how a few PyTorch workloads use memory, to pick the rule for 6D
 

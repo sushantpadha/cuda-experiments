@@ -6,7 +6,7 @@ This file hands torch-vmem to the next session. Read `CLAUDE.md`, `TRACKER.md` a
 
 Goal 6 is a chain: 6C, then 6D, then 6E. The smart rule (6F) is parked.
 
-- **6C safe remap points.** An event-based setup where a remap (evict or prefetch) runs only when no queued kernel uses the chunk. It must work when called explicitly (a policy calls `evict`/`prefetch`) and implicitly (the allocator acts at a harness hook). The methods are surveyed and ranked (below). Next: the user picks one, then a probe confirms it, then it goes into `alloc.cpp`. Ask before writing probes or code.
+- **6C safe remap points.** An event-based setup where a remap (evict or prefetch) runs only when no queued kernel uses the chunk. Today it is called by hand: `touch` marks a last use, then `evict`/`prefetch` wait for it. The methods are surveyed and ranked (below). Next: the user picks one, then a probe confirms it, then it goes into `alloc.cpp`. Ask before writing probes or code.
 - **6D generic `rebalance` call**, on top of 6C. On memory pressure, it moves idle blocks towards a device budget, copying early and swapping on the call. The rule that picks blocks plugs in.
 - **6E workload study.** Find out how a few PyTorch workloads use memory, to pick a rule for `rebalance`.
 
@@ -22,7 +22,7 @@ Goal 6 is a chain: 6C, then 6D, then 6E. The smart rule (6F) is parked.
 
 | Rank | Method | Safe point it gives | Host blocks? | Stream stalls? |
 |---|---|---|---|---|
-| 1 | Two-phase move: the copy stream waits on the block's last-use event and copies; the swap runs at a later harness hook once the copy and the last use are done; a write cancels | GPU finish (events), acted on at a hook | no (swap only, short) | no |
+| 1 | Two-phase move: the copy stream waits on the block's last-use event and copies; the swap runs at a later call once the copy and the last use are done; a write cancels | GPU finish (events), acted on at a hook | no (swap only, short) | no |
 | 2 | Event-polling thread: a worker polls last-use events with `cudaEventQuery` and moves idle blocks; ops on a moving block are held at dispatch | GPU finish | only for an op on a moving block | no |
 | 3 | `cuStreamWaitValue32` gate (5Biv): queue a wait on a flag before an op that needs the block; a worker swaps, then sets the flag | stream reaches the gate | no | yes, everything behind the gate |
 | 4 | `cuLaunchHostFunc` gate: the host function blocks until a worker has swapped | stream reaches the function | no | yes, and host functions may serialize across streams |
@@ -42,14 +42,14 @@ The `cuda.h` comments of CUDA 13.0 state the facts behind rows 3 and 4:
 - Variants: a write during the copy must cancel the move; a free during the copy must also be handled.
 - Check the data every round and run many trials.
 - Then compare host time against today's blocking `evict` from 16 MiB to 1 GiB on an idle GPU.
-- Finally, `test_harness.py` must still match the CPU loss with two-phase moves.
+- Finally, `tests/test_moves.py`, `tests/test_streams.py` and `tests/test_train.py` must still pass with two-phase moves.
 
 ## What exists today (all on `main`)
 
-- `alloc.cpp`, three phases (see `README.md`): caching allocator, CUDA event per block for cross-stream reuse, and per-block last-use events from the harness (`vmem_touch`). The allocator already keeps every block, which is the registry `rebalance` needs.
+- `alloc.cpp`, three phases (see `README.md`): caching allocator, CUDA event per block for cross-stream reuse, and per-block last-use events from `tv.touch` (`vmem_touch`). The allocator already keeps every block, which is the registry `rebalance` needs.
 - Moves block. `evict` and `prefetch` wait on the host for the block's last-use event (`cudaEventSynchronize`), copy on the backend's private non-blocking stream, wait for it, and swap. The GPU keeps running other queued work, but the Python thread stops.
-- The `TorchDispatchMode` harness calls `Policy.before(op)` and `Policy.after(op)` on the host around every op. These are enqueue-time points, not kernel start or finish.
-- `make test-torch` runs 6 tests on `cuda`, `uvm` and `vmem`, and all pass. The `vmemd` runs and the 6B benchmarks are not done.
+- `tv.touch` runs on the host when the script calls it, so it marks enqueue time, not kernel start or finish.
+- `make test-torch` runs 6 tests (`tests/`) on `cuda`, `uvm` and `vmem`. All pass. PyTorch does not check the allocator's result for null, so `vmem_alloc` throws `c10::OutOfMemoryError` (the `.so` links `libc10` from the venv). The `vmemd` runs and the 6B benchmarks are not done.
 
 ## Facts and numbers to reuse
 
@@ -57,7 +57,7 @@ These are this project's preliminary observations from one laptop, not establish
 
 - Evicting 1 GiB costs about 210 ms by arithmetic on per-call timings. About 120 ms of that is pinning new host memory (`cuMemCreate` on host, about 115 us/MiB), and about 80 ms is the copy. Prefetching costs about 104 ms. Neither has been timed end to end.
 - So a round trip pays only if kernels read the block about 4 times while it sits on device. Reusing host handles instead of releasing them would roughly halve that.
-- An op can queue a kernel and then allocate a temporary in the same op, before the harness's `after` hook records any event. Never remap inside `vmem_alloc` without excluding the current op's inputs and the blocks allocated since `before(op)`.
+- An op can queue a kernel and then allocate a temporary in the same op, before any touch records an event. Never remap inside `vmem_alloc` without excluding the current op's inputs and the blocks allocated since `before(op)`.
 - In 5A we saw occasional 2 ms stalls in `cuMemSetAccess` and `cuMemUnmap` after a large device free.
 
 ## Gotchas

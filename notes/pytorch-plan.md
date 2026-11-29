@@ -52,7 +52,7 @@ new allocator in `libvmem/torch/alloc.cpp`, reuses `src/backends/` and `vmemd` a
   - free records an event on the tensor's stream; reuse on another stream waits for it (`cudaStreamWaitEvent`) or skips not-ready chunks. host never stalls on free
   - destroy and move wait on that chunk's event, not `cuCtxSynchronize`, so later kernels keep running. needed before evict can overlap compute (6C). `vmem` backend's copy sync in `move` must change too
   - `record_stream` (cross-stream use) is ignored on the Python path: torch 2.14 `CUDAPluggableAllocator` has `set_record_stream_fn` in C++ only, unset = no-op. no C++ extension planned; single-stream scripts never call it
-- v3 (built): harness for policies. `torchvmem.Harness` (dispatch mode) gives each op's read and write addresses to a `Policy` (`before`, `after`, `on_step`) and calls `vmem_touch`, which records a last-use event per block. allocator keeps per block: last-use event, last op, uses, location. op trace stays in Python (`h.trace`, `h.prev`). no policy yet. details and next steps: `libvmem/torch/README.md`
+- v3 (built): manual moves. `tv.touch(tensors)` calls `vmem_touch`, which records a last-use event per block; `evict`/`prefetch` wait for it. the earlier dispatch-mode harness and `Policy` class were dropped as overkill for hand-placed moves. allocator keeps per block: last-use event, last op, uses, location. op trace stays in Python (`h.trace`, `h.prev`). no policy yet. details and next steps: `libvmem/torch/README.md`
 
 ## UVM vs. VMM experiments (5B, 5C)
 
@@ -78,8 +78,8 @@ one change per step, measured against the baselines on the same script before th
 - fits: time, peak VRAM, waste from 2 MiB rounding vs. native caching allocator
 - doesn't fit: native OOMs, `vmem` spills to host (zero-copy), `uvm` faults. first real result
 
-**6C safe remap points.** a remap runs only when no queued kernel uses the chunk. called explicitly (a policy calls `evict`/`prefetch`) or implicitly (the allocator acts at a harness hook)
-- ranked: two-phase move first. copy stream waits the block's last-use event, then copies; reads meanwhile hit the old copy; swap at a later hook once copy and last use are done; a write cancels
+**6C safe remap points.** a remap runs only when no queued kernel uses the chunk. called by hand: `touch`, then `evict`/`prefetch`
+- ranked: two-phase move first. copy stream waits the block's last-use event, then copies; reads meanwhile hit the old copy; swap at a later call once copy and last use are done; a write cancels
 - fallbacks: event-polling thread, `cuStreamWaitValue32` gate (5Biv), host-function gate
 - prototype with a fuzz test like `primitives` test 4
 

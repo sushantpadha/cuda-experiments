@@ -17,7 +17,8 @@ LDFLAGS  := -lcuda
 #   make trace-gemm / trace-image / trace-mix   one four-process test under scripts/memtrace.py: VRAM, DRAM and hints over time,
 #                        in analysis/WORKLOAD-BACKEND.csv and .events.csv; BACKEND=vmem|vmem-local|cuda|uvm|raw, TRACE_ARGS go to memtrace
 #   make trace-all       both workloads on every backend, then plot-traces
-#   make torch         build bin/libtorchvmem.so (torch-vmem v1, torch/alloc.cpp); make test-torch runs torch/check.py and test_*.py on cuda uvm vmem
+#   make torch         build bin/libtorchvmem.so (torch-vmem v1, torch/alloc.cpp); make test-torch runs torch/tests/test_*.py;
+#                      BACKENDS=cuda,uvm,vmem and TESTS=basic,train,streams,moves,cache,spill pick a subset
 #   make plot-traces     analysis/{gemm,image,mix}.png (cuda left out), plus one WORKLOAD-BACKEND.png per run (scripts/memplot.py)
 N    ?= 1c
 ARGS ?=
@@ -36,14 +37,29 @@ daemon: bin/vmemd
 
 torch: bin/libtorchvmem.so
 
-bin/libtorchvmem.so: torch/alloc.cpp $(DEPS)
-	mkdir -p bin && $(NVCC) $(CXXFLAGS) -shared -Xcompiler -fPIC $< -o $@ $(LDFLAGS)
-
-# PY: python with torch (torch/.venv by default)
+# PY: python with torch (torch/.venv by default); TORCH_DIR: its torch package, for c10 (OutOfMemoryError)
 PY ?= torch/.venv/bin/python
+TORCH_DIR = $(shell $(PY) -c 'import os, torch; print(os.path.dirname(torch.__file__))')
+
+bin/libtorchvmem.so: torch/alloc.cpp $(DEPS)
+	mkdir -p bin && $(NVCC) $(CXXFLAGS) -I$(TORCH_DIR)/include -shared -Xcompiler -fPIC $< -o $@ $(LDFLAGS) \
+		-L$(TORCH_DIR)/lib -lc10 -Xlinker -rpath=$(TORCH_DIR)/lib
+comma := ,
+BACKENDS ?= cuda,uvm,vmem
+TESTS ?= basic,train,streams,moves,cache,spill
+# banners: backend in bold cyan, test in yellow, result in green or red (plain text when not a terminal)
 test-torch: bin/libtorchvmem.so
-	cd torch && for b in cuda uvm vmem; do for t in check test_moves test_streams test_harness test_cache test_spill; do \
-		VMEM_BACKEND=$$b ../$(PY) $$t.py || exit 1; done; done
+	@cd torch/tests && if [ -t 1 ]; then C='\033[1;36m'; Y='\033[1;33m'; G='\033[1;32m'; R='\033[1;31m'; Z='\033[0m'; fi; \
+	n=0; bad=""; for b in $(subst $(comma), ,$(BACKENDS)); do \
+		printf "\n$${C}========== backend: %s ==========$${Z}\n" $$b; \
+		for t in $(subst $(comma), ,$(TESTS)); do \
+			printf -- "$${Y}--- [%s] test_%s ---$${Z}\n" $$b $${t#test_}; \
+			if VMEM_BACKEND=$$b ../../$(PY) test_$${t#test_}.py; then n=$$((n+1)); printf "$${G}ok   [%s] %s$${Z}\n" $$b $${t#test_}; \
+			else bad="$$bad [$$b]$${t#test_}"; printf "$${R}FAIL [%s] %s$${Z}\n" $$b $${t#test_}; fi; \
+		done; \
+	done; \
+	if [ -n "$$bad" ]; then printf "\n$${R}%s passed, failed:%s$${Z}\n" $$n "$$bad"; exit 1; fi; \
+	printf "\n$${G}all %s test runs passed$${Z}\n" $$n
 
 bin/vmemd: daemon/vmemd.cpp src/protocol.h src/backend.h
 	mkdir -p bin && $(CXX) -std=c++20 -O2 -Wall -Wextra -Isrc $< -o $@
@@ -78,7 +94,7 @@ test-workers-mix: bin/vmemd bin/worker
 
 # ---- memory over time (scripts/memtrace.py, scripts/memplot.py) ----
 BACKEND ?= vmem
-BACKENDS := cuda raw uvm vmem-local vmem
+TRACE_BACKENDS := cuda raw uvm vmem-local vmem
 TRACE_ARGS ?=   # e.g. --interval 0.05
 # workers print "hint moved|noop|refused UNIX_TIME" into /tmp/vmemd-WORKLOAD-*/workerN.out; record each one's time
 OUTS = /tmp/vmemd-$(1)-*/worker*.out
@@ -92,7 +108,7 @@ trace-gemm trace-image trace-mix: trace-%: bin/vmemd bin/worker
 # every workload on every backend (a run that fails, e.g. cuda out of memory, still leaves its CSV), then the plots
 # (the plots leave cuda out: it runs out of memory in every workload)
 trace-all: bin/vmemd bin/worker
-	for w in gemm image mix; do for b in $(BACKENDS); do $(MAKE) --no-print-directory trace-$$w BACKEND=$$b || true; done; done
+	for w in gemm image mix; do for b in $(TRACE_BACKENDS); do $(MAKE) --no-print-directory trace-$$w BACKEND=$$b || true; done; done
 	$(MAKE) --no-print-directory plot-traces
 
 plot-traces:
@@ -101,7 +117,7 @@ plot-traces:
 		"uvm, no hints=analysis/$$w-raw.csv" "uvm=analysis/$$w-uvm.csv" \
 		"vmem local=analysis/$$w-vmem-local.csv" "vmem + vmemd=analysis/$$w-vmem.csv"; done
 	# one plot per run too, cuda included: analysis/WORKLOAD-BACKEND.png
-	for w in gemm image mix; do for b in $(BACKENDS); do \
+	for w in gemm image mix; do for b in $(TRACE_BACKENDS); do \
 		case $$b in vmem) l="vmem + vmemd";; vmem-local) l="vmem local";; raw) l="uvm, no hints";; *) l=$$b;; esac; \
 		python3 ../scripts/memplot.py -o analysis/$$w-$$b.png --title "$$w: four workers, $$l" \
 			--right "hints moved" "$$l=analysis/$$w-$$b.csv"; done; done

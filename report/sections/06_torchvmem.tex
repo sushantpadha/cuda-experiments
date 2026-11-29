@@ -23,17 +23,17 @@
 
 \TODO{Describe the allocator: \libvmem backends and \vmemd reused, large tensors one chunk each, small ones in power-of-two slots, a size-keyed cache capped by \code{VMEM\_CACHE\_MIB}.}
 \TODO{Describe the CUDA event per block: reuse on another stream waits on the GPU, and destroy waits for one block only.}
-\TODO{Describe the harness: per-op read and write sets, last-use events through \code{vmem\_touch}, and policy hooks before and after each op.}
-\TODO{Add a figure of one op passing through the dispatch hook, the allocator and \vmemd.}
-\TODO{Table: per-block state kept by the allocator (last-use event, last op, uses, location) next to what the harness keeps in Python (the op trace of this and the last iteration).}
+\TODO{Describe manual moves: \code{touch} records a last-use event per block, then \code{evict} and \code{prefetch} wait for it and move the chunk; both block.}
+\TODO{Add a figure of one manual evict: the touch event on the stream, the host wait, the copy and the swap, and \vmemd granting the move.}
+\TODO{Table: per-block state kept by the allocator (free event, last-use event, touch count, location).}
 
 \subsection{Safe remap points}
 \label{sec:tv-remap}
 
 \TODO{State the problem: a remap is a host call with no stream argument, and a remap under a running kernel crashes it or loses its writes, so the allocator needs moments when no queued kernel uses the chunk.}
-\TODO{Explain that a remap can be called explicitly (a policy calls \code{evict} or \code{prefetch}) or implicitly (the allocator acts at a harness hook), and both go through the same safe point.}
+\TODO{Explain that a remap can be called by hand at a point in the script (a touch, then \code{evict} or \code{prefetch}), and every move goes through the same safe point.}
 \TODO{Table: one row per method, in ranked order (two-phase move, event polling, stream memory-op gate, host-function gate, PyTorch hooks above the op level, repointing the storage, CUPTI), with the event it gives (enqueue, start or finish), whether the host blocks, whether the stream stalls, and whether it is safe for a remap.}
-\TODO{Figure (diagram): the two-phase move: the copy waits on the block's last-use event on a copy stream, reads in between hit the old copy, the swap runs at a later hook once both events are done, and a write cancels the move.}
+\TODO{Figure (diagram): the two-phase move: the copy waits on the block's last-use event on a copy stream, reads in between hit the old copy, the swap runs at a later call once both events are done, and a write cancels the move.}
 \TODO{Describe the chosen method and its fuzz test.}
 
 \subsection{A generic rebalance call}
