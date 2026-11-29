@@ -27,6 +27,19 @@
 \TODO{Add a figure of one manual evict: the touch event on the stream, the host wait, the copy and the swap, and \vmemd granting the move.}
 \TODO{Table: per-block state kept by the allocator (free event, last-use event, touch count, location).}
 
+\subsection{A pool of pinned host memory}
+\label{sec:tv-hostpool}
+
+Each evict on the vmem backend creates a new host handle with \code{cuMemCreate}, which pins fresh host memory. Each prefetch then releases that host handle again. In our measurements, pinning cost about 115\,$\mu$s per MiB. Evicting one 128\,MiB layer therefore spends about 15\,ms on pinning alone, before any data moves. In the inference benchmark of Section~\ref{sec:tv-results}, we observed that \torchvmem with hints took 2.20\,s per pass on the vmem backend and 1.98\,s on the uvm backend. We think the pinning causes most of this gap, because the uvm backend migrates managed pages and pins no new memory on a move.
+
+We added a pool of host handles to the vmem backend. When a move or a free releases a host handle, the backend keeps the handle pinned in the pool while the pool stays under a cap. When a move or a new chunk needs a host handle, the backend first takes a pooled handle of the same size, and pins new memory only if none is left. The environment variable \code{VMEM\_HOST\_POOL\_MIB} sets the cap. Its default is 0, which turns the pool off, and all earlier results in this report use this default. The pool keeps host handles only, since a pooled device handle would hold on to the VRAM that an evict is meant to free. The allocator above the backend does not see the pool, and \vmemd does not count it.
+
+For the benchmark, we set the cap to the size of the offloaded layers plus 256\,MiB, so that every host handle released during a pass can be reused. In an early check at a small size (a 2\,GiB model, 1\,GiB of VRAM and 2048 tokens), a 1\,GiB pool cut the time per pass of the vmem backend with hints from 0.51\,s to 0.35\,s. That check ran on a busy machine with unlocked GPU clocks.
+
+\TODO{Replace the early check with the quiet run at full size: vmem with hints and the pool, against uvm with hints and the native PyTorch offload.}
+
+The pool trades DRAM for time. Its memory stays pinned until the process exits, and pinned memory cannot be swapped out. A later version could size the pool from the current workload and offer a call that frees it when DRAM runs short.
+
 \subsection{Safe remap points}
 \label{sec:tv-remap}
 
