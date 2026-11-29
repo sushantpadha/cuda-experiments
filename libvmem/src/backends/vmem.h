@@ -2,6 +2,8 @@
 // - each chunk = one address reservation + one cuMemCreate handle mapped over all of it
 // - move swaps the handle under the same address; on failure the chunk keeps its old handle
 // - local mode: device until cuMemCreate fails, then host
+// - host pool: VMEM_HOST_POOL_MIB (default 0, off) keeps that much freed pinned host memory to reuse, so an evict
+//   does not pin new memory each time. not counted in used() and not reported to vmemd
 // - daemon mode: ask vmemd for the location on create and for permission on move (protocol.h, daemon/README.md)
 // - no broker at open: local mode. broker lost later: link Broken, local mode until reconnect() resyncs
 //   (manual by default; with auto_reconnect, create and move call it first while there is no link)
@@ -25,6 +27,7 @@
 #include <cuda_runtime.h>
 
 #include <cerrno>
+#include <cstdlib>
 #include <cstring>
 #include <map>
 
@@ -57,6 +60,7 @@ public:
             return Status::Unsupported;
         }
         numa_ = numa < 0 ? 0 : numa;
+        if (const char *m = getenv("VMEM_HOST_POOL_MIB")) pool_cap_ = strtoull(m, nullptr, 10) << 20;
 
         // same granularity on both sides, so a move keeps the size
         size_t gd = 0, gh = 0;
@@ -101,10 +105,10 @@ public:
             return s;
         }
         CUmemGenericAllocationHandle h;
-        Status s = _create(size, loc, h);
+        Status s = acquire_handle(size, loc, h);
         // ! broker's advice failed! go ahead anyway and inform them via ALLOCFAIL
         if (s == Status::NoMemory && loc == Loc::Device) {
-            s = _create(size, loc = Loc::Host, h);
+            s = acquire_handle(size, loc = Loc::Host, h);
             if (s == Status::Ok && counted)
                 send_msg({proto::Type::AllocFail, loc, va});
         }
@@ -130,7 +134,7 @@ public:
     Status destroy(Chunk &c) override {
         CUdeviceptr va = (CUdeviceptr)c.ptr;
         Status s = cu(cuMemUnmap(va, c.size), "cuMemUnmap");
-        if (s == Status::Ok) s = cu(cuMemRelease(chunks_.at(va).h), "cuMemRelease");
+        if (s == Status::Ok) s = release_handle(chunks_.at(va).h, c.size, c.loc);
         if (s == Status::Ok) s = cu(cuMemAddressFree(va, c.size), "cuMemAddressFree");
         if (s != Status::Ok) return Status::Fatal;
         chunks_.erase(va);
@@ -210,15 +214,15 @@ private:
     Status swap(Chunk &c, Loc to) {
         CUdeviceptr va = (CUdeviceptr)c.ptr;
         CUmemGenericAllocationHandle old = chunks_.at(va).h, nh;
-        if (Status s = _create(c.size, to, nh); s != Status::Ok) return s;
+        if (Status s = acquire_handle(c.size, to, nh); s != Status::Ok) return s;
 
         Status s = copy_into(nh, va, c.size);
         if (s == Status::Ok) s = replace_backing(va, c.size, old, nh); // good path
         if (s != Status::Ok) { // bad path
-            cuMemRelease(nh);
+            release_handle(nh, c.size, to);
             return s;
         }
-        cuMemRelease(old);
+        release_handle(old, c.size, c.loc);
         chunks_[va] = {nh, c.size, to};
         used_[(int)c.loc] -= c.size;
         used_[(int)to] += c.size;
@@ -319,10 +323,28 @@ private:
         return p;
     }
 
-    // helper: create handle for size at l
-    Status _create(size_t size, Loc l, CUmemGenericAllocationHandle &h) {
+    // a handle of this size at l: reuse a pooled host handle if one fits exactly, else create one
+    Status acquire_handle(size_t size, Loc l, CUmemGenericAllocationHandle &h) {
+        if (l == Loc::Host) {
+            if (auto it = pool_.find(size); it != pool_.end()) {
+                h = it->second;
+                pool_.erase(it);
+                pool_bytes_ -= size;
+                return Status::Ok;
+            }
+        }
         CUmemAllocationProp p = prop(l);
         return cu(cuMemCreate(&h, size, &p, 0), l == Loc::Device ? "cuMemCreate device" : "cuMemCreate host");
+    }
+
+    // done with a handle: keep a host one pinned in the pool while the pool has room, else free it
+    Status release_handle(CUmemGenericAllocationHandle h, size_t size, Loc l) {
+        if (l == Loc::Host && pool_bytes_ + size <= pool_cap_) {
+            pool_.emplace(size, h);
+            pool_bytes_ += size;
+            return Status::Ok;
+        }
+        return cu(cuMemRelease(h), "cuMemRelease");
     }
 
     // map and give the device read/write (host chunks are read over PCIe); unmaps again on failure
@@ -351,6 +373,9 @@ private:
     size_t gran_ = 0;
     bool auto_ = false;   // BackendConfig::auto_reconnect
     size_t used_[2] = {};   // indexed by Loc
+    // ponytail: exact-size match, never shrinks until exit; size it dynamically or add a call to free it if DRAM matters
+    std::multimap<size_t, CUmemGenericAllocationHandle> pool_;   // released host handles by size
+    size_t pool_bytes_ = 0, pool_cap_ = 0;
     // ! changed in vmemd mode because we need to track handle, size, loc for Resync
     // rule of thumb: backend tracks detailed allocation information and relays to daemon; daemon tracks counters
     struct Rec {
