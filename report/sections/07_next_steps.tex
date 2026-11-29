@@ -14,5 +14,14 @@
 \subsection{UVM against VMM}
 \label{sec:next-uvm}
 
-\TODO{List the planned UVM vs.\ VMM experiments (tracker 5B, 5C) and the question each answers.}
+\Cref{tab:bg-uvm-vmm} compares UVM and VMM from the documentation and a few of our runs. We have not yet measured whether the control that VMM gives is worth its cost on this hardware, or whether UVM with hints is enough. We plan one small program per question, with 5 runs each.
+
+\begin{itemize}
+  \item A kernel reads a buffer $k$ times, for $k$ from 1 to 8 and sizes from \SI{64}{\mebi\byte} to \SI{1}{\gibi\byte}. We compare a VMM host chunk read in place, UVM with hints, UVM with faults, and a VMM move followed by reads. This finds the $k$ at which a move pays off.
+  \item We time a move of each size in both directions. For VMM we split it into create, copy, unmap, map, set access and release; for UVM we time \code{cudaMemPrefetchAsync}. This shows what a hint costs and how much of it blocks the host.
+  \item We repeat the moves while an unrelated kernel runs. This shows whether moves hide behind compute, and how often the \SI{2}{\milli\second} set-access stalls of \cref{sec:bg-sync} occur.
+  \item We test a stream gate (\code{cuStreamWaitValue32}) that holds a kernel while its chunk is swapped. This shows whether a remap can be ordered in a stream at all.
+  \item We drive working sets from 0.5 to 2 times the VRAM with sequential, repeated, random and sparse access, under plain UVM, UVM with hints, and VMM. This shows where UVM wins and where it thrashes.
+  \item We measure how much host memory UVM keeps behind pages it has moved to the GPU, and whether a prefetch to the CPU frees VRAM at once.
+\end{itemize}
 \REF{\code{torch.autograd.graph.save\_on\_cpu} docs}

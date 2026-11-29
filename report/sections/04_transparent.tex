@@ -4,53 +4,115 @@
 \subsection{Idea}
 \label{sec:tr-idea}
 
-\TODO{Explain the mechanism: intercept allocations with \code{LD\_PRELOAD}, back each chunk by VRAM or pinned host memory, remap between them.}
+Our first design combined two ideas from the survey. Nixie moves the memory of unmodified applications between VRAM and host memory, but it shares the GPU in time only~\citep{xu2026nixie}. We wanted several applications to run at once, each with part of its memory in VRAM and the rest in pinned host memory. A manager would decide where each chunk lives, and the driver would schedule the kernels of all applications together under MPS.
 
-Our first design combined two ideas from the survey.
-Nixie moves the memory of unmodified applications between VRAM and host memory, but it shares the GPU in time only \citep{xu2026nixie}. The primary idea was why give a single process the entire VRAM, can't we share partial memory on VRAM and partial memory on host. The idea being the manager does the remap, but leave the scheduling to the driver rather than scheduling the entire process at once.
+The planned mechanism had three parts. A shim, loaded into each application with \code{LD\_PRELOAD}, would intercept \code{cudaMalloc} and \code{cudaFree}. Each allocation would get a VMM range backed by chunks in VRAM or in pinned host memory (\cref{sec:bg-models}). The manager would then remap chunks between the two while the applications run, keeping each virtual address fixed so the application never sees a move.
 
-Before we proceed to build the entire structure, we started with few synthetic tests that showed why this design doesn't work.
+Before we built the shim and the manager, we tested the primitives they would rest on. These tests showed that the design cannot work in userspace.
 
 \subsection{Primitives and the remap flaw}
 \label{sec:tr-flaw}
 
-
 \subsubsection{Primitives}
-\TODO{Need to check:: Describe the v0 primitives: alloc, map, unmap, remap, free, and the action runner with its fuzz test.}
 
-\TODO {Maybe a simple table? explaining the backing API calls, and what they do is better}
+The primitives are a per-process C++ wrapper around the VMM driver calls. Every call blocks and checks its errors. \Cref{tab:tr-prims} lists the calls and the driver calls behind each one. Sizes round up to the \SI{2}{\mebi\byte} granularity.
 
-The v0 primitives are a per-process C++ wrapper around the driver VMM calls.
-They reserve a range, create a chunk on the device or in pinned host memory, map, unmap, remap, release and free.
-Every call blocks and checks its errors.
-A remap moves a mapped chunk to the other location under the same virtual address and moves the data.
-\TODO {Remap Pseudo-Code}
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{@{}lp{0.42\linewidth}p{0.32\linewidth}@{}}
+\toprule
+Primitive & Driver calls & Effect \\
+\midrule
+\code{reserve(size)} & \code{cuMemAddressReserve} & reserves a virtual range \\
+\code{create(size, loc)} & \code{cuMemCreate} on the device or on a host NUMA node & allocates a chunk of physical memory \\
+\code{map(chunk, va)} & \code{cuMemMap}, \code{cuMemSetAccess} & maps the chunk and grants the GPU read and write access \\
+\code{unmap(chunk)} & \code{cuMemUnmap} & removes the mapping \\
+\code{remap(chunk, loc)} & see \cref{alg:tr-remap} & moves a mapped chunk to the other location under the same address \\
+\code{release(chunk)} & \code{cuMemRelease} & frees an unmapped chunk \\
+\code{free(va)} & \code{cuMemAddressFree} & frees an empty reservation \\
+\bottomrule
+\end{tabular}
+\caption{The primitives and the VMM driver calls behind them.}
+\label{tab:tr-prims}
+\end{table}
 
+\Cref{alg:tr-remap} shows \code{remap}. It creates the new backing, copies the data into it through a scratch range, and then swaps the backing under the old address.
 
-\subsubsection{Priliminary Testing}
-\TODO{Diagram. Show multiple processes each interpreting a sequence of primitive call.}
+\begin{algorithm}[t]
+\caption{\code{remap(chunk, loc)}: move a mapped chunk to \code{loc} under the same address}
+\label{alg:tr-remap}
+\begin{algorithmic}[1]
+\State $h' \gets$ \code{cuMemCreate}(size, loc) \Comment{new backing}
+\State $s \gets$ \code{cuMemAddressReserve}(size); \code{cuMemMap}($s$, $h'$); \code{cuMemSetAccess}($s$)
+\State copy size bytes from chunk.va to $s$; wait for the copy
+\State \code{cuMemUnmap}(chunk.va); \code{cuMemRelease}(chunk.handle) \Comment{the address now has no backing}
+\State \code{cuMemMap}(chunk.va, $h'$); \code{cuMemSetAccess}(chunk.va) \Comment{the address is backed again}
+\State \code{cuMemUnmap}($s$); \code{cuMemAddressFree}($s$)
+\State chunk.handle $\gets h'$; chunk.loc $\gets$ loc
+\end{algorithmic}
+\end{algorithm}
 
-We started off with a testing framework, to check if the design works in practice. We created sequences of the primitives, actions, each of the sequence was interpreted and the primitive calls were made by an interpreter cuda program, action runner.
+\subsubsection{Testing the primitives}
 
-\TODO{Re-write the next paragraph with exact results of the tests.}
-An action runner executes scripts of these calls and logs each line. A fuzz test generates random scripts and predicts with a model of the wrapper's rules which lines must fail.
+We tested the primitives with action files. An action file (\code{.vm}) is a short script with one primitive call per line. Two extra calls, \code{fill} and \code{check}, write a known pattern into a chunk with a kernel and verify it. A small program, the action runner, first checks the whole file for syntax errors and unknown names. It then runs the lines in order in one process and logs whether each line succeeded.
 
-\subsubsection{Remap Race}
-\TODO{Describe How exaclty crash was replicated/observed}
+We wrote the action files by hand. \Cref{lst:tr-vm} shows one of them. It moves a chunk to host memory and back, and checks the data after each move. A second file also covers misuse, such as mapping a chunk twice or releasing a mapped chunk, and marks the lines that must fail. In both files, exactly the marked lines failed. These tests run each call alone, while no kernel uses the chunk.
 
-After analysis, we found the exact reason why the kernel crashes. The \code{remap} call is not \textit{atomic}.
+\begin{lstlisting}[language={}, morecomment={[l]\#}, numbers=none, caption={An action file that moves a chunk to host memory and back.}, label={lst:tr-vm}]
+r = reserve(8M)
+c = create(8M, device)
+map(c, r)
+fill(c)
+check(c)              # on device
+remap(c, host)
+check(c)              # on host, same address
+remap(c, device)
+check(c)              # back on device
+unmap(c)
+release(c)
+free(r)
+\end{lstlisting}
 
-As seen in the Pseudo-code, \code{remap} performs multiple operations and for a brief moment of time between \code{unmap} and \code{map}, the \textit{the virtual address is not backed by any memory}. A kernel that touches the range in that window faults, also a kernel that writes after the copy and before the swap loses those writes.
+\subsubsection{Remapping under a running kernel}
 
-\TODO{Add a timeline figure: kernel running, unmap, copy, map, and the window where the kernel faults.}
+A transparent manager must move chunks while the application's kernels run, because it cannot know when the application is idle. We tested this case directly. A kernel adds 1 to every word of a \SI{64}{\mebi\byte} device chunk, 2000 times, and while it runs the host remaps the chunk to host memory and back.
 
-A typical solution to the above problem is a \textbf{Page-fault handler}, when an access to an unmapped page occurs the fault causes the kernel to wait for the handler.
-In our experiments, a kernel that touched an unmapped address crashed the context instead of faulting into a handler.
-We also found no hardware access bits for VMM memory.
+We ran 20 trials, and all 20 crashed with an illegal memory access during the first remap. The same kernel without remaps finished with correct data in all three control runs. For each crash, the driver logged a GPU page fault on a write by the kernel.
+
+The cause is that \code{remap} is not atomic. Between the unmap and the new map (lines 4 and 5 of \cref{alg:tr-remap}), the chunk's address has no backing. VMM has no handler for a fault on such an address, so the kernel's next access ends the context. \Cref{fig:tr-race} shows this window. A write that lands after the copy (line 3) would also be lost, but our trials crashed before they could reach that case.
+
+\begin{figure}[!ht]
+\centering
+\begin{tikzpicture}[font=\footnotesize]
+% kernel lane
+\node[anchor=east] at (-0.2,1.2) {kernel};
+\draw[fill=gray!25] (0,0.95) rectangle (11,1.45);
+\node at (2.4,1.2) {reads and writes chunk.va};
+% host lane
+\node[anchor=east] at (-0.2,0.2) {host};
+\draw (0,-0.05) rectangle (2.2,0.45); \node at (1.1,0.2) {create, map $s$};
+\draw (2.2,-0.05) rectangle (4.6,0.45); \node at (3.4,0.2) {copy to $s$};
+\draw[fill=red!20] (4.6,-0.05) rectangle (6.8,0.45); \node at (5.7,0.2) {unmap, release};
+\draw (6.8,-0.05) rectangle (9.2,0.45); \node at (8.0,0.2) {map, set access};
+% window
+\draw[red, thick, dashed] (4.6,-0.4) -- (4.6,1.7);
+\draw[red, thick, dashed] (9.2,-0.4) -- (9.2,1.7);
+\node[red, align=left, anchor=west] at (4.7,-0.75) {no backing: an access\\faults and the context dies};
+\draw[blue, thick, dashed] (3.4,-0.4) -- (3.4,1.7);
+\node[blue, align=right, anchor=east] at (3.3,-0.75) {after the copy:\\writes are lost};
+\node[red] at (7.6,1.2) {$\times$ fault};
+\end{tikzpicture}
+\caption{Remapping a chunk while a kernel uses it. From the start of the unmap until set access finishes, the address has no backing, and any access crashes the context.}
+\label{fig:tr-race}
+\end{figure}
+
+An operating system handles the same situation with page faults (\cref{sec:bg-os}): a thread that touches an evicted page waits until the page is back. VMM offers no such handler, and we found no access bits that would show which chunks are idle. In userspace, therefore, a chunk can be remapped safely only when no queued kernel can use it. A transparent manager cannot know when that is, so we dropped live remap and the \code{LD\_PRELOAD} shim. The later designs move a chunk only when the program asks for it (\cref{sec:libvmem,sec:torchvmem}).
+
 
 \subsection{Why not modify the driver}
 \label{sec:tr-driver}
 
-\TODO{Explain why we rejected a driver change: it ties us to one driver version and only reaches the GPU indirectly.}
-\TODO{Name the systems that do change the driver (MSched, gpu\_ext) in one sentence each.}
-\REF{gpu\_ext (arXiv 2512.12615)}
+A change to the kernel driver could add the missing fault handling. We did not take this path for two reasons. First, a driver patch targets one driver version, so it needs a port and new testing for every release. Second, it must be installed on every machine with administrator rights, which users of shared clusters often lack. We wanted a design that runs on the stock driver.
+
+Two recent systems do change the driver. MSched extends the GPU driver with interfaces to set the eviction order, migrate pages between VRAM and host memory, and report page faults, and uses them to load the working set of the next task before a context switch~\citep{shen2025msched}. gpu\_ext adds programmable eBPF hooks to the GPU driver and to GPU kernels, so that policies for memory placement and scheduling can be loaded at run time~\citep{zheng2025gpuext}.

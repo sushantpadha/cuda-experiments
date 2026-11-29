@@ -4,167 +4,222 @@
 \subsection{CUDA memory: \code{cudaMalloc}, UVM and VMM}
 \label{sec:bg-models}
 
-\TODO{Figure (diagram): \code{cudaMalloc} (one call), UVM (one pointer, pages migrate on fault) and VMM (reserve, create, map and set access as separate steps), side by side.}
+CUDA offers three ways to get GPU memory. \Cref{fig:bg-models} shows what each one does from the application down to host memory.
 
-CUDA provides two distinct mechanisms for managing GPU memory beyond
-\texttt{cudaMalloc}: Unified Memory (UVM, \texttt{cudaMallocManaged}) and the
-Virtual Memory Management API (VMM,
-\texttt{cuMemCreate}/\texttt{cuMemAddressReserve}/\texttt{cuMemMap}/\texttt{cuMemSetAccess}).
-These mechanisms address different problems.
+\begin{figure}[!ht]
+\centering
+\begin{tikzpicture}[
+  cell/.style={draw, rounded corners=2pt, fill=white, text width=3.9cm, font=\scriptsize, align=center, inner sep=2.5pt, minimum height=0.5cm},
+  bad/.style={cell, draw=red!70, fill=red!5},
+  none/.style={cell, draw=gray!50, text=gray},
+  lane/.style={font=\scriptsize\bfseries, align=right, text width=1.7cm, anchor=east},
+  hd/.style={font=\footnotesize\bfseries, anchor=south},
+  arr/.style={-{Stealth[length=1.6mm]}}]
+\foreach \n/\y in {application/0, CUDA library/-0.8, kernel driver/-1.6, GPU/-2.4, PCIe link/-3.2, host DRAM/-4.0} {
+  \fill[gray!8] (-0.1,\y+0.36) rectangle (13.9,\y-0.36);
+  \node[lane] at (-0.2,\y) {\n};
+}
+\draw[dashed, gray] (-1.9,-1.2) -- (15.0,-1.2);
+\node[font=\tiny, gray, above left, inner sep=1pt] at (15.0,-1.2) {userspace};
+\node[font=\tiny, gray, below left, inner sep=1pt] at (15.0,-1.2) {kernel};
+\draw[dashed, gray] (-1.9,-2.0) -- (15.0,-2.0);
+\node[font=\tiny, gray, below left, inner sep=1pt] at (15.0,-2.0) {device};
+\node[hd] at (2.1,0.4) {\code{cudaMalloc}};
+\node[hd] at (6.9,0.4) {UVM};
+\node[hd] at (11.7,0.4) {VMM};
+% cudaMalloc
+\node[cell] (a1) at (2.1,0) {\code{cudaMalloc}};
+\node[cell] (b1) at (2.1,-0.8) {one call};
+\node[cell] (c1) at (2.1,-1.6) {allocate and map VRAM};
+\node[cell] (d1) at (2.1,-2.4) {every access hits VRAM};
+\node[none] at (2.1,-3.2) {not used};
+\node[none] at (2.1,-4.0) {not used};
+\draw[arr] (a1)--(b1); \draw[arr] (b1)--(c1); \draw[arr] (c1)--(d1);
+% UVM
+\node[cell] (a2) at (6.9,0) {\code{cudaMallocManaged}};
+\node[cell] (b2) at (6.9,-0.8) {reserve addresses only};
+\node[cell] (c2) at (6.9,-1.6) {on fault: evict, fetch, map page};
+\node[cell] (d2) at (6.9,-2.4) {missing page: fault, kernel stalls};
+\node[cell] (e2) at (6.9,-3.2) {pages copied on demand};
+\node[cell] (f2) at (6.9,-4.0) {ordinary pages};
+\draw[arr] (a2)--(b2); \draw[arr] (d2)--(c2); \draw[arr] (e2)--(f2);
+% VMM
+\node[cell] (a3) at (11.7,0) {reserve, create, map, set access};
+\node[cell] (b3) at (11.7,-0.8) {one call per step};
+\node[cell] (c3) at (11.7,-1.6) {allocate, pin, write page tables};
+\node[bad] (d3) at (11.7,-2.4) {host chunk read in place; if unmapped code crashes!};
+\node[cell] (e3) at (11.7,-3.2) {zero-copy reads};
+\node[cell] (f3) at (11.7,-4.0) {pinned pages};
+\draw[arr] (a3)--(b3); \draw[arr] (b3)--(c3); \draw[arr] (c3)--(d3); \draw[arr] (d3)--(e3); \draw[arr] (e3)--(f3);
+\end{tikzpicture}
+\caption{The three ways to get GPU memory, layer by layer: the allocation call, then a kernel's access. Red marks the access that crashes the program.}
+\label{fig:bg-models}
+\end{figure}
 
-\begin{itemize}
-  \item Unified Memory:
-    \url{https://docs.nvidia.com/cuda/cuda-programming-guide/04-special-topics/unified-memory.html}
-  \item Virtual Memory Management:
-    \url{https://docs.nvidia.com/cuda/cuda-programming-guide/04-special-topics/virtual-memory-management.html}
-\end{itemize}
 
-\TODO{Add a short paragraph on plain \code{cudaMalloc}: one call reserves, allocates and maps, and \code{cudaFree} waits for the device.}
-\TODO{Mention that VMM memory can be pinned host memory that kernels read over PCIe (about 13 GB/s here), and the \SI{2}{\mebi\byte} granularity.}
-\REF{CUDA runtime API docs, memory management section}
-\REF{CUDA driver API docs, virtual memory management section}
-\REF{Perry and Sakharnykh, NVIDIA blog 2020, Introducing Low-Level GPU Virtual Memory Management}
+\code{cudaMalloc} does three things in one call. It reserves a virtual address range, allocates physical device memory, and maps the memory onto the range. \code{cudaFree} undoes all three. It also waits for all pending work on the current context and its peer contexts before it returns, and blocks the calling thread until then~\citep{perry2020vmm}.
+
+Unified Memory (UVM) returns, through \code{cudaMallocManaged}, one pointer that is valid on the host and on the device~\citep{cuda_programming_guide}. The driver allocates and migrates pages when they are touched. On this machine, a GPU access to a page that is not resident raises a page fault, and the driver moves the page.
+
+The Virtual Memory Management API (VMM) splits the work of \code{cudaMalloc} into separate driver calls~\citep{cuda_programming_guide,perry2020vmm}. \code{cuMemAddressReserve} reserves a virtual range with no memory behind it. \code{cuMemCreate} allocates physical memory and returns a handle. \code{cuMemMap} maps a handle onto part of a reserved range, and \code{cuMemSetAccess} grants devices access to it. Each call has an inverse: \code{cuMemAddressFree}, \code{cuMemRelease} and \code{cuMemUnmap}. Sizes must be multiples of the allocation granularity, which is \SI{2}{\mebi\byte} on our GPU.
+
+The physical memory behind a VMM handle can be device memory or pinned host memory on a NUMA node (\code{CU\_MEM\_LOCATION\_TYPE\_HOST\_NUMA})~\citep{cuda_programming_guide}. A kernel reads host-backed memory directly over PCIe, and no page moves. In our experiments, kernels read host-backed memory at about \SI{13}{\giga\byte\per\second}, against about \SI{187}{\giga\byte\per\second} for device memory.
 
 \subsubsection{Why NVIDIA introduced each}
 
+UVM reduces the work of the programmer. Before UVM, every pair of host and device buffers needed explicit \code{cudaMemcpy} calls to move data between them. With \code{cudaMallocManaged}, the driver moves pages on demand. \code{cudaMemAdvise} and \code{cudaMemPrefetchAsync} let the program pass hints that improve on this default~\citep{cuda_programming_guide}.
 
-UVM addresses a programmer-burden problem. Prior to its introduction, every
-host/device pointer pair required explicit \texttt{cudaMemcpy} calls to move
-data between host and device code. \texttt{cudaMallocManaged} returns a
-single pointer valid on both host and device, and the driver migrates pages
-on demand as they are accessed. \texttt{cudaMemAdvise} and
-\texttt{cudaMemPrefetchAsync} exist to improve performance beyond this
-default behavior by supplying hints to the driver.
+VMM serves programs that already know where their memory should go. The CUDA Programming Guide motivates the API with a limit of the classic model~\citep{cuda_programming_guide}. \code{cudaEnablePeerAccess} maps all past and future allocations of a process to a peer device, so sharing a few buffers adds mapping cost to every allocation the process makes. With VMM, the program maps each buffer and sets access for each device explicitly.
 
-VMM addresses a different problem: it gives an application that already
-knows its memory placement requirements a way to express them explicitly.
-The CUDA Programming Guide~\citep{cuda_programming_guide} motivates the API through a specific limitation
-of the classic model: \texttt{cudaEnablePeerAccess} maps all of a process's
-past and future allocations to a peer device, so sharing even a small number
-of buffers incurs mapping overhead on every allocation the process ever
-makes. VMM separates \texttt{cudaMalloc} into two steps.
-\texttt{cuMemAddressReserve} reserves a virtual address range with no
-physical backing; \texttt{cuMemCreate}, \texttt{cuMemMap}, and
-\texttt{cuMemSetAccess} then bind physical memory to that range under
-explicit, per-mapping access control.
-
-\REF{NVIDIA source for when and why Unified Memory was introduced (CUDA 6)}
-
-\subsection{Which calls block, and what they cost}
+\subsection{Cost and blocking of each call}
 \label{sec:bg-sync}
 
-\TODO{Add the table of which calls block the host and which wait for running kernels.}
-\TODO{Explain that every VMM call blocks the host and has no stream argument, while \code{cudaMemPrefetchAsync} is stream-ordered.}
-\TODO{Describe how we timed each call: sizes \SI{2}{\mebi\byte} to \SI{4}{\gibi\byte}, device and pinned host backing.}
-\TODO{Give the cost results: VMM matches \code{cudaMalloc}/\code{cudaFree}, and managed memory moves its cost to first touch.}
-\TODO{Add the latency plots from the VMM call-latency runs (per-call cost, and comparison with \code{cudaMalloc} and \code{cudaMallocManaged}).}
-\TODO{Mention the occasional \SI{2}{\milli\second} stalls in set-access and unmap after a large device free.}
-\REF{CUDA runtime API docs, API synchronization behavior page}
+A design that moves memory while a program runs depends on two properties of each call: whether it blocks or waits for GPU work, and how long it takes.
+% A design that moves memory while a program runs depends on two properties of each allocation call. The first is whether the call blocks the host thread and whether it waits for GPU work. The second is how long the call takes and how that time grows with size. This subsection covers both, for the calls of \cref{sec:bg-models}.
+
+\paragraph{Blocking.} \Cref{tab:bg-sync} lists which calls block the host and which wait for GPU work. \textbf{Every VMM call blocks the host thread and takes no stream argument}, so a program cannot queue a map or an unmap behind a kernel. \textbf{A VMM call also does not wait for the kernels that use its range.} The caller must make sure that no queued kernel uses a range before it unmaps it; otherwise the kernel crashes, as our remap test in \cref{sec:tr-flaw} shows.
+% \code{cudaMemPrefetchAsync}, in contrast, is ordered in a stream. The runtime documentation adds that any CUDA call may block or synchronize for internal reasons, and that programs should not rely on this behavior~\citep{cuda_runtime_sync}.
+
+Both properties shape the later designs. \libvmem synchronizes the whole context before each move (\cref{sec:lv-impl}), and \torchvmem waits on the host for one event per block (\cref{sec:tv-migration}). Because each move blocks the host thread, the \torchvmem benchmark staggers its moves to overlap the copies with compute (\cref{sec:tv-eval}).
+
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{@{}p{0.36\linewidth}p{0.2\linewidth}p{0.36\linewidth}@{}}
+\toprule
+Call & Blocks the host & Waits for running GPU work \\
+\midrule
+% \code{cudaMalloc} & yes & not documented \\
+\code{cudaFree} & yes & yes, current context and its peers~\citep{perry2020vmm} \\
+\code{cudaMallocManaged} & yes, returns before pages exist & not documented \\
+\code{cudaMemPrefetchAsync} & no, stream-ordered & ordered in its stream \\
+VMM calls & yes, no stream argument & no, in our runs (\cref{sec:tr-flaw}) \\
+\bottomrule
+\end{tabular}
+\caption{Blocking behavior of the allocation calls. The last entry for VMM calls is our observation.}
+\label{tab:bg-sync}
+\end{table}
+
+\paragraph{Cost.} We timed each VMM call on our GPU, an RTX 4050 Laptop with CUDA 13.0 and driver 580, for sizes from \SI{2}{\mebi\byte} to \SI{4}{\gibi\byte} with device and with pinned host backing. We read the numbers as orders of magnitude, since they come from one machine.
+% We traced the driver calls with Nsight Systems and report the median of 20 repetitions. The repetitions ran in a shuffled order, with a \SI{20}{\milli\second} busy-wait between them so that background work from the previous one could finish. A second program used a host timer. It timed \code{cudaMalloc}, \code{cudaMallocManaged} followed by one kernel that writes every page, and the full VMM sequence, in 5 runs of 10 repetitions.
+
+\begin{figure}[!ht]
+\centering
+\includegraphics[width=\linewidth]{../experiments/vmm-latency/results/vmm_latency.png}
+\caption{Time of each VMM call against allocation size, median of 20 repetitions. \figleft~Device backing. \figcenter~Pinned host backing. \figright~Set access with read-write and read-only access. A call parallel to the dotted line grows linearly with size. On the host, every call except map grows.}
+\label{fig:bg-percall}
+\end{figure}
+
+\Cref{fig:bg-percall} shows three results that matter for this project.
+
+\begin{itemize}
+  \item On the device, making memory usable costs an almost fixed \SIrange{0.16}{0.3}{\milli\second} at any size, close to \code{cudaMalloc}.
+  \item On pinned host memory, the cost grows with size, mostly in create, at about \SI{115}{\micro\second\per\mebi\byte}. Backing \SI{1}{\gibi\byte} took about \SI{120}{\milli\second}, longer than a kernel takes to read it once over PCIe (about \SI{80}{\milli\second}). This cost returns in \cref{sec:tv-hostpool}.
+  \item \code{cudaMallocManaged} returns in about \SI{60}{\micro\second} because it allocates nothing. The cost moves to the first GPU touch, inside the kernel. At \SI{4}{\gibi\byte} the touch took \SI{0.6}{\second}, about 1000 times the VMM sequence.
+  % \item Set access was the largest part of the device cost. Release was the only device call that grew clearly with size, to \SI{1.5}{\milli\second} at \SI{4}{\gibi\byte}.
+  % \item Map took under \SI{10}{\micro\second} at every size and location. Reserve and address free took between 1 and \SI{20}{\micro\second}, and read-only access cost the same as read-write access.
+  % \item VMM stayed within 25\% of \code{cudaMalloc} for allocation and within 17\% of \code{cudaFree} for free.
+  % \item Freeing touched managed memory also cost more. At \SI{4}{\gibi\byte}, \code{cudaFree} took about 70 times as long as the VMM unmap and release.
+\end{itemize}
+
+% \begin{figure}[!ht]
+% \centering
+% \includegraphics[width=\linewidth]{../experiments/vmm-latency/results/vs_cudamallocmanaged.png}
+% \caption{Allocation and free time against size for device memory: \code{cudaMallocManaged} plus one GPU touch against the full VMM sequence. The managed call alone stays flat, because its cost appears at the first touch.}
+% \label{fig:bg-latency}
+% \end{figure}
+
+Device set access and unmap also sometimes stalled for about \SI{2}{\milli\second}, mostly right after the free of a large device buffer. We have not found the cause.
+% With the \SI{20}{\milli\second} spacing, 27 to 30 of 160 calls of each stalled; for example 17 of 25 after a \SI{2}{\gibi\byte} free. \Cref{sec:next-uvm} plans a run that measures how often these stalls hit moves while a kernel runs.
+
+\paragraph{Paying the cost early or late.} The calls of a move need not all run at the moment of the move. Host create, the largest cost, can run ahead of time through a pool of pinned host chunks (\cref{sec:tv-hostpool}). Release can run later: \torchvmem caches freed blocks and returns their chunks only when it destroys a block (\cref{sec:tv-allocator}).
 
 \subsection{Feature sets and typical uses}
 \label{sec:bg-features}
 
 \subsubsection{Representative workloads}
 
+UVM suits workloads with irregular, data-dependent access, where a hand-written copy schedule is impractical. Examples are graph algorithms such as breadth-first search or PageRank on large graphs, out-of-core algorithms whose working set is larger than device memory, and early kernel development, where correctness matters more than placement.
 
-UVM is well suited to workloads with irregular, data-dependent access
-patterns, where a hand-written copy schedule is impractical: graph
-algorithms such as breadth-first search or PageRank on graphs too large or
-too irregular to predict which region will be needed next, out-of-core
-algorithms whose working set exceeds device memory, and early-stage kernel
-development where correctness matters more than placement.
+VMM suits workloads that know where their memory should go. Examples are allocators that grow a buffer in place without copying, key-value cache managers in large language model inference, and multi-GPU communication libraries such as NCCL and NVSHMEM, which share chosen buffers across devices. PyTorch's \code{expandable\_segments} allocator (\cref{sec:bg-pytorch}) and GMLake~\citep{guo2024gmlake} build on VMM to cut fragmentation.
 
-VMM is well suited to workloads that already know their placement
-requirements and are penalized by not being able to express them: custom
-allocators requiring in-place growth without copying data, key-value cache
-managers in large language model inference, and multi-GPU communication
-libraries such as NCCL and NVSHMEM, which share specific buffers across
-devices rather than mapping entire address spaces.
+\subsubsection{UVM and VMM compared}
 
-\begin{center}
-\begin{tabular}{@{}p{0.22\linewidth}p{0.37\linewidth}p{0.37\linewidth}@{}}
+\Cref{tab:bg-uvm-vmm} compares the two mechanisms row by row. We take the UVM rows from the CUDA Programming Guide~\citep{cuda_programming_guide} and the VMM rows from the same guide and our runs.
+
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{@{}p{0.17\linewidth}p{0.38\linewidth}p{0.38\linewidth}@{}}
 \toprule
- & \textbf{UVM} & \textbf{VMM} \\
+ & UVM & VMM \\
 \midrule
-Core primitive & One pointer, driver migrates pages on fault & Reserve (VA), create (physical), map, and set-access, all explicit \\
-Residency control & Advisory hints only & Deterministic: resident exactly where last mapped \\
-Growth & Fixed size at allocation & Chunked, non-contiguous physical backing behind one contiguous virtual range \\
-Cross-process sharing & Not a first-class primitive & First-class: handles are exportable and importable \\
+Who decides placement & The driver, for the whole device; hints are advisory & The program; memory stays where it was mapped \\
+Unit & Pages, migrated by the driver & One handle, a multiple of \SI{2}{\mebi\byte}, mapped whole \\
+Faults & A GPU page fault migrates the page & No fault handling; a kernel that touches an unmapped address crashes \\
+Ordering & \code{cudaMemPrefetchAsync} is stream-ordered & Every call blocks the host and takes no stream \\
+Moving data & The driver migrates on fault or prefetch & The program creates, copies, unmaps, maps and sets access \\
+Host memory & Pageable; the driver evicts pages to it & Pinned; kernels read it over PCIe in place \\
+Growth & Fixed size at allocation & Separate handles mapped behind one contiguous range \\
+Multiple processes & No sharing primitive & A handle can be exported as a file descriptor and imported \\
 \bottomrule
 \end{tabular}
-\end{center}
+\caption{UVM and VMM compared. The VMM fault row is our observation.}
+\label{tab:bg-uvm-vmm}
+\end{table}
 
-\TODO{Update the \code{cudaremap} name below to the current primitive name.}
-
-\subsubsection{Capabilities VMM provides that UVM does not}
-
+Four differences matter for this project.
 
 \begin{itemize}
-  \item \textbf{Non-contiguous physical backing behind one contiguous
-    virtual address range.} A UVM allocation has a single, fixed physical
-    footprint determined at call time. VMM allows separately allocated
-    chunks to be mapped into one contiguous virtual range, which is the
-    mechanism PyTorch's \texttt{expandable\_segments} allocator relies on.
-  \item \textbf{Deterministic residency rather than a hint.}
-    \texttt{cudaMemAdvise} is advisory and the driver may disregard it.
-    \texttt{cuMemMap} and \texttt{cuMemUnmap} are not requests: once
-    \texttt{cuMemMap} returns, the mapping exists. This property is what the
-    \texttt{cudaremap} primitive in this project depends on, since it
-    requires the caller to know precisely when a backing swap between
-    device and host memory has completed.
-  \item \textbf{Live, cross-process re-sharing of a single physical
-    allocation.} A VMM handle can be mapped into more than one process's
-    address space, and that mapping can change while other processes hold
-    their own. UVM has no equivalent mechanism.
-  \item \textbf{No page-fault safety net.} There is no fault handler for
-    VMM-mapped ranges: a kernel accessing a virtual address that has been
-    unmapped via \texttt{cuMemUnmap} terminates the process rather than
-    faulting and recovering. UVM's entire mechanism is, by contrast, built
-    around a fault handler. Any library built on VMM must therefore
-    guarantee correctness of in-flight remap operations itself.
+  \item VMM can map separately created handles behind one contiguous virtual range. A UVM allocation has one fixed size. PyTorch's \code{expandable\_segments} allocator relies on this property.
+  \item VMM residency is exact. \code{cudaMemAdvise} is advisory, and the driver may ignore it. Once \code{cuMemMap} returns, the mapping exists. The \code{remap} primitive in \cref{sec:transparent} depends on this property, because it must know when a swap between device and host memory has finished.
+  \item A VMM handle can be mapped into several processes at once, and each process can change its own mapping while others keep theirs. UVM has no equivalent.
+  \item VMM has no fault handler. In our experiments, a kernel that read a range after \code{cuMemUnmap} crashed. UVM is built around a fault handler. A library on VMM must therefore keep every range mapped while a kernel may use it.
 \end{itemize}
-
-\TODO{Add a row-by-row UVM vs.\ VMM semantics table (who decides, unit, faults, ordering, move cost, host memory, multi-process) after tracker item 5B.}
-\REF{a source for GMLake, vAttention or another allocator built on VMM}
-
-\subsubsection{Experiments to isolate the difference}
-
-
-Establishing whether VMM's additional control is worthwhile on this
-hardware, rather than UVM's driver heuristics already being sufficient,
-requires direct measurement. The first experiment is as follows.
-
-\textbf{Interrupt-driven paging versus advised prefetch with remap.} A
-working set larger than device memory will be driven two ways: first with
-UVM and no hints, relying entirely on fault-driven migration; second with
-VMM, issuing \texttt{cudaremap} ahead of the kernel that requires the data.
-Per-kernel stall time and total wall-clock time will be measured for each.
-
-\TODO{Replace this paragraph with the planned 5B and 5C experiments, or with their results once run.}
 
 \subsection{PyTorch's caching allocator and expandable segments}
 \label{sec:bg-pytorch}
 
-\TODO{Figure (diagram): caching-allocator segments split into blocks, with free blocks in different segments that cannot merge, next to one expandable segment.}
+\begin{figure}[!ht]
+\centering
+\begin{tikzpicture}[
+  blk/.style={draw, minimum height=0.55cm, font=\scriptsize, inner sep=1pt},
+  used/.style={blk, fill=gray!40},
+  free/.style={blk, fill=white},
+  lbl/.style={font=\footnotesize, anchor=east}]
+% classic segments
+\node[lbl] at (-0.2,0) {segment 1};
+\node[used, minimum width=2.0cm, anchor=west] (a1) at (0,0) {used};
+\node[free, minimum width=1.6cm, right=0pt of a1] (a2) {free 16\,MiB};
+\node[lbl] at (-0.2,-0.8) {segment 2};
+\node[free, minimum width=1.6cm, anchor=west] (b1) at (0,-0.8) {free 16\,MiB};
+\node[used, minimum width=2.0cm, right=0pt of b1] (b2) {used};
+\node[font=\scriptsize, align=left, anchor=west] at (4.0,-0.4) {two free blocks in different\\segments; a 32\,MiB request\\needs a new segment};
+% expandable
+\node[lbl] at (-0.2,-2.0) {expandable};
+\node[used, minimum width=2.0cm, anchor=west] (c1) at (0,-2.0) {used};
+\node[free, minimum width=3.2cm, right=0pt of c1] (c2) {free 32\,MiB};
+\node[used, minimum width=2.0cm, right=0pt of c2] (c3) {used};
+\node[font=\scriptsize, anchor=north west] at (0,-2.4) {one reserved range; pages mapped on demand; adjacent frees merge};
+\end{tikzpicture}
+\caption{Fragmentation in PyTorch's caching allocator. Free blocks in different segments cannot merge. With \code{expandable\_segments}, one segment covers one large virtual range, so freed space merges.}
+\label{fig:bg-pytorch}
+\end{figure}
 
-\TODO{Explain how the caching allocator splits segments into blocks and why blocks in different segments cannot merge.}
-\TODO{Explain what \code{expandable\_segments} changes: one large VA reservation, physical pages mapped on demand, so frees can merge.}
-\TODO{Check in the PyTorch source whether \code{expandable\_segments} is on by default, and state it.}
-\TODO{Mention the \SI{1}{\mebi\byte} threshold between small and large blocks.}
-\REF{PyTorch CUDA memory management docs, \code{PYTORCH\_CUDA\_ALLOC\_CONF}}
-\REF{the PyTorch pull request or issue that added expandable segments}
+PyTorch keeps freed GPU memory in a caching allocator and reuses it for later tensors. The allocator gets memory from CUDA in segments and splits each segment into blocks. A request takes a free block that is large enough and splits off the rest. When a block is freed, it merges with free neighbors in the same segment. Blocks in different segments cannot merge, because the segments sit at unrelated addresses. \Cref{fig:bg-pytorch} shows the effect: two free \SI{16}{\mebi\byte} blocks in two segments cannot serve a \SI{32}{\mebi\byte} request. Requests of up to \SI{1}{\mebi\byte} come from a separate pool of small blocks.
+% (\code{kSmallSize} in the PyTorch source)
+
+The \code{expandable\_segments} option changes how segments are made~\citep{pytorch_cuda_semantics}. The allocator reserves one large virtual range with \code{cuMemAddressReserve} and maps physical pages into it on demand with \code{cuMemCreate} and \code{cuMemMap}. A segment can then grow at its end, and freed blocks merge across old split boundaries. The documentation marks the option as experimental and off by default~\citep{pytorch_cuda_semantics}. We confirmed this default for PyTorch 2.14 (see \code{c10/core/AllocatorConfig.h}).
+% We confirmed the default in the source of the PyTorch 2.14 release we use (\code{use\_expandable\_segments\_} is \code{false} in \code{c10/core/AllocatorConfig.h}).
 
 \subsection{Compute sharing: MPS and green contexts}
 \label{sec:bg-mps}
 
-\TODO{Explain in two sentences that without MPS processes take turns on the GPU, and with MPS their kernels run at the same time.}
-\TODO{Mention green contexts in one sentence: they split SMs inside one process.}
-\REF{NVIDIA MPS documentation}
-\REF{CUDA Programming Guide, green contexts section}
+Without the Multi-Process Service (MPS), the GPU time-slices between the contexts of different processes, and work from different contexts cannot run at the same time~\citep{nvidia_mps}. With MPS, kernels from different processes run on the GPU at once~\citep{nvidia_mps}. Green contexts split the SMs of a GPU between parts of one process~\citep{cuda_programming_guide}. In our experiments, VMM device memory, host memory, remap and handle export all worked under MPS.
 
 \subsection{How an operating system swaps pages}
 \label{sec:bg-os}
 
-\TODO{Explain how an OS evicts a page: clear the page-table entry, flush TLBs, and fault on the next access.}
-\TODO{Explain how accessed and dirty bits tell the OS which pages are idle and which need writing back.}
-\REF{an OS textbook chapter on swapping, for example OSTEP}
+An operating system runs programs whose memory is larger than physical memory by moving pages to disk~\citep{ostep}. Each page-table entry has a present bit. To evict a page, the OS writes the page to swap space, if needed, and clears its present bit. The OS also removes the old translation from the TLB, so the CPU cannot keep using it. The next access to the page raises a page fault, and the OS reads the page back.
+
+To pick which pages to evict, the hardware sets a use bit (also called the reference bit) when a page is accessed, and a dirty bit when it is written~\citep{ostep}. The OS clears use bits from time to time. A page whose use bit stays clear is idle and a good victim. A page whose dirty bit is clear already matches its copy on disk, so the OS can drop it without writing it back. We found no way to read such bits for VMM ranges, which is why the designs in later sections ask the program for this information.

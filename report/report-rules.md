@@ -174,6 +174,57 @@ project's own rules (from `CLAUDE.md` and earlier corrections) with the
 - R8. Complex verbs and modifiers: "necessitates", "exhibits",
   "demonstrates", "facilitates", "substantially", "markedly", "notably".
 
+## Paper register
+
+Section 6 (`06_torchvmem.tex`) reads like a lab notebook more than a
+paper. The issues below come from it, but they apply to every section.
+
+1. **Diary order.** The text follows the order in which we worked: a
+   guess, a fix, then the check ("We think the pinning causes most of this
+   gap", then a pool, then the new number). A paper states the design and
+   then the evidence. Keep the cause-and-check pattern for real findings,
+   and write it in three sentences, not a subsection.
+2. **Scattered "we think".** "We think" appears in the motivation, the
+   pool, and three result bullets. Each guess weakens the claim next to it.
+   State what was measured, and move untested explanations to one place
+   (the limitations section, or one closing paragraph of the results).
+3. **Implementation detail in the main text.** Default caps
+   (`512 MiB`), a "covered flag", the Python module that wraps the calls,
+   and "builds broken on purpose" are details for the README. The report
+   keeps what a reader needs to judge the design: what is kept per block,
+   when the host waits, and what a move costs.
+4. **Code names as concepts.** `vmem`, `uvm`, `touch`, `record_stream`
+   and `cudaStreamWaitEvent` carry the prose. Introduce each mechanism in
+   words first, then give its name once. Name configurations by what they
+   are ("VMM backend with hints"), and define a short label in the setup
+   if a table needs one.
+5. **Too many terms for one thing.** Chunk, block, slot and handle;
+   host, DRAM and pinned host memory; VRAM and device. Fix one term per
+   concept in the section's first use, and keep it.
+6. **Informal phrases.** "for good", "sets the bar", "drains its queue",
+   "the price is", "hand-placed", "goes beyond checking". Replace each with
+   the plain technical statement.
+7. **False precision.** Times to the millisecond (1.955 s), DRAM to the
+   MiB (4011 MiB) and ratios to three decimals (1.013) from four runs on
+   one laptop. Round to what the spread supports: two or three
+   significant figures, and give the spread once.
+8. **Results without questions.** The evaluation lists six
+   configurations and then six observations. Open with the questions the
+   experiment answers, tied to the section's numbered goals, and lead each
+   paragraph with the answer. Keep run hygiene (clock lock, cooling, swap
+   off) to two sentences or an appendix.
+9. **Negative or absent work in the body.** "We have not yet studied how
+   real PyTorch programs use memory" opens a subsection, and "We found no
+   wait on the GPU in the allocator source" argues from an absence. Cut
+   subsections that only say what is missing, and send the missing work to
+   the next-steps section. Compare with other systems through what they do,
+   with a citation.
+10. **Undefined analogies.** "Works like a release and an acquire" is
+    used without defining either term. Define an analogy in one sentence,
+    or describe the mechanism directly.
+11. **Narrative captions.** Captions retell the text step by step. A
+    caption says what the figure shows and the one thing to notice.
+
 ## Pre-ship checklist
 
 Reread the draft once per item. One pass is not enough, because padding and
@@ -200,4 +251,6 @@ hedging are the default habit.
       key points?
 - [ ] Do the first and last sentences of each section carry real
       information?
+- [ ] Does the section read as a paper, with none of the issues listed
+      under "Paper register"?
 - [ ] Does `cd report && make` build without errors?

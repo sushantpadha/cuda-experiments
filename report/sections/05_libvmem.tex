@@ -65,15 +65,64 @@ The allocator works on top of three backends with one interface. The
 blocking \code{cudaMemPrefetchAsync}. Every test and workload runs unchanged
 on all three, so the baselines run the same code as \libvmem.
 
-\TODO{Add an architecture figure: several processes with \libvmem, one \vmemd, VRAM and pinned host memory.}
+\Cref{fig:lv-arch} shows the layers for several processes on one GPU.
+
+\begin{figure}[!ht]
+\centering
+\begin{tikzpicture}[
+  box/.style={draw, rounded corners=2pt, font=\footnotesize, align=center, minimum height=0.55cm},
+  mem/.style={draw, fill=gray!15, font=\footnotesize, align=center, minimum height=0.7cm},
+  arr/.style={-{Stealth[length=2mm]}},
+  sock/.style={{Stealth[length=1.6mm]}-{Stealth[length=1.6mm]}, dashed}]
+\foreach \i/\x in {1/0, 2/3.6, 3/7.2} {
+  \node[draw, rounded corners=3pt, minimum width=3.1cm, minimum height=2.0cm] (p\i) at (\x,0) {};
+  \node[font=\footnotesize\bfseries, anchor=north] at (p\i.north) {process \i};
+  \node[box, minimum width=2.6cm] (a\i) at (\x,0.1) {allocator};
+  \node[box, minimum width=2.6cm] (b\i) at (\x,-0.6) {backend};
+  \draw[arr] (a\i) -- (b\i);
+}
+\node[box, minimum width=3.4cm, fill=blue!8] (d) at (3.6,2.1) {\vmemd\\counts and limits};
+\foreach \i in {1,2,3} { \draw[sock] (p\i.north) -- (d.south); }
+\node[font=\scriptsize, align=center] at (6.9,1.75) {Unix socket: place,\\grant, report};
+\node[mem, minimum width=4.6cm] (v) at (1.5,-2.2) {VRAM};
+\node[mem, minimum width=4.6cm] (h) at (6.0,-2.2) {pinned host memory};
+\foreach \i in {1,2,3} { \draw[arr] (b\i.south) -- ++(0,-0.65) -| (v.north); \draw[arr] (b\i.south) -- ++(0,-0.65) -| (h.north); }
+\node[font=\scriptsize] at (3.75,-2.95) {kernels read host chunks over PCIe};
+\end{tikzpicture}
+\caption{\libvmem on one GPU. Each process links the allocator and the backend, which create and map its own chunks in VRAM or pinned host memory. \vmemd sees only the size and location of each chunk, places new chunks and grants moves.}
+\label{fig:lv-arch}
+\end{figure}
 
 \subsection{Implementation}
 \label{sec:lv-impl}
 
-\TODO{Figure (diagram): chunk life cycle as a state diagram: create on device or host (chosen by \vmemd), evict, prefetch, free; small objects packed in slabs never move.}
+\Cref{fig:lv-life} shows the life cycle of a chunk.
 
-\libvmem is a header-only C++ library of about 950 lines, and \vmemd is about
-480 lines of C++. We describe the parts that matter for the results.
+\begin{figure}[!ht]
+\centering
+\begin{tikzpicture}[
+  st/.style={draw, rounded corners=6pt, font=\footnotesize, align=center, minimum width=2.4cm, minimum height=0.8cm},
+  arr/.style={-{Stealth[length=2mm]}},
+  lab/.style={font=\scriptsize, align=center}]
+\node[font=\footnotesize] (start) at (0,0) {\code{alloc}};
+\node[st] (dev) at (3.5,0.9) {mapped on device};
+\node[st] (host) at (3.5,-0.9) {mapped on host};
+\node[st] (gone) at (7.5,0) {freed};
+\draw[arr] (start) -- node[lab, above, sloped] {room} (dev);
+\draw[arr] (start) -- node[lab, below, sloped] {full} (host);
+\draw[arr] (dev.south east) ++(-0.4,0) to[bend left=25] node[lab, right] {\code{evict}} ($(host.north east)+(-0.4,0)$);
+\draw[arr] (host.north west) ++(0.4,0) to[bend left=25] node[lab, left] {\code{prefetch}} ($(dev.south west)+(0.4,0)$);
+\draw[arr] (dev) -- node[lab, above, sloped] {\code{free}} (gone);
+\draw[arr] (host) -- node[lab, below, sloped] {\code{free}} (gone);
+\node[lab, anchor=west] at (5.2,-1.75) {objects of at most \SI{1}{\mebi\byte} share a chunk and never move};
+\end{tikzpicture}
+\caption{Life cycle of a chunk. \vmemd picks the location of a new chunk. A chunk moves only on an \code{evict} or \code{prefetch} hint that \vmemd grants, and it keeps its address in both states.}
+\label{fig:lv-life}
+\end{figure}
+
+% \libvmem is a header-only C++ library of about 950 lines, and \vmemd is about
+% 480 lines of C++.
+We describe the parts that matter for the results.
 
 \paragraph{Two pools.} The allocator sends requests of at most
 \SI{1}{\mebi\byte} to a small pool. It packs them into shared
@@ -163,7 +212,7 @@ Configuration & GEMM & Image & Mix \\
 \end{tabular}
 \end{table}
 
-\begin{figure}[h]
+\begin{figure}[!ht]
 \centering
 \includegraphics[width=\linewidth]{../libvmem/analysis/image.png}
 \caption{Memory use over time in the image workload. VRAM (solid) and DRAM

@@ -63,6 +63,7 @@
 \usepackage{algorithm}
 \usepackage{algpseudocode}
 \usepackage{float}
+\usepackage{flafter}   % a float never appears before its place in the text
 
 % Colors & Links
 \usepackage[dvipsnames]{xcolor}
@@ -80,6 +81,8 @@
 % Graphics
 \usepackage{graphicx}
 \usepackage{subcaption}
+\captionsetup[figure]{font=small}
+\captionsetup[sub]{font=footnotesize}
 
 % Code Listings
 \usepackage{listings}
@@ -126,7 +129,9 @@
 \definecolor{darkpink}{RGB}{200,0,120}
 
 \usepackage{tikz}
-\usetikzlibrary{arrows.meta, positioning, shapes.geometric, calc, fit}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usetikzlibrary{arrows.meta, positioning, shapes.geometric, calc, fit, decorations.pathreplacing}
 \usetikzlibrary{shapes.geometric}
 \usetikzlibrary{arrows.meta}
 \usetikzlibrary{positioning}
@@ -186,7 +191,7 @@
 % ============================
 
 \usepackage{siunitx}
-\sisetup{binary-units=true}
+\sisetup{binary-units=true, per-mode=symbol}   % GB/s, not GB s^-1
 \usepackage{xspace}
 \usepackage[capitalise,noabbrev]{cleveref}
 

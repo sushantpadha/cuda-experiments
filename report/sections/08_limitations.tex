@@ -4,3 +4,11 @@
 \TODO{Collect all caveats here: single runs, one laptop GPU, no MPS runs with \libvmem or \torchvmem.}
 \TODO{List the design limits: 2 MiB move unit, no access information, pinned host memory cannot swap, host reads limited to about 13 GB/s.}
 \TODO{List the \torchvmem limits: memory stats calls fail, \code{record\_stream} is ignored, small tensors never move, moves block. List the PyTorch blind spots: \code{torch.compile}, CUDA graphs and NCCL memory never move.}
+
+\paragraph{The \torchvmem benchmark.} Three limits apply to the results of \cref{sec:tv-eval}.
+
+\begin{itemize}
+  \item We ran one input size, 4096 tokens, at which compute sets the time of PyTorch offload. We did not measure other sizes.
+  \item We placed the hints by hand, with the same split of resident and offloaded layers as PyTorch offload and with knowledge of the layer order. The results measure the cost of the move mechanism with placement held fixed, and they do not measure how well a rule would choose what to move.
+  \item \code{evict} and \code{prefetch} block the calling thread until the copy is done, so the benchmark staggers them to overlap compute.
+\end{itemize}

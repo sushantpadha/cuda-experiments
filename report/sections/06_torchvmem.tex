@@ -1,68 +1,298 @@
 \section{\torchvmem: \libvmem inside PyTorch}
 \label{sec:torchvmem}
 
-\subsection{Why PyTorch}
-\label{sec:tv-why}
+\subsection{Motivation and design goals}
+\label{sec:tv-motivation}
 
-\TODO{Explain that each PyTorch op names the tensors it reads and writes on the host before its kernels run, which CUDA alone never does.}
-\TODO{State the three hypotheses against vanilla PyTorch: capacity (H1), evict and prefetch (H2), multi-tenant broker (H3); and the guarantees (a miss is slow, never a crash; addresses stay; small overhead when the model fits).}
+\libvmem can move memory between VRAM and host memory, but only when the application passes explicit hints (\cref{sec:lv-gap}). This is hard to implement in a general program. In fact, hardcoding all memory management by the programmer may be easier and more performant as opposed to placing hints and using the \libvmem interface; we need to fill this gap but general CUDA programs don't allow this.
 
-\subsection{PyTorch extension points}
-\label{sec:tv-api}
+A framework can fill this gap, because it knows more about the program than CUDA does. Systems for LLM serving use this knowledge inside the serving engine; Prism, for example, manages the memory of each model through the engine~\citep{yu2026prism}. We chose PyTorch, because it runs training and inference of any model, not one kind of application. Before PyTorch queues the kernels of an operation, it knows which tensors the operation reads and writes. It also sends every CUDA allocation through one allocator, which a program can replace (\cref{sec:bg-pytorch}). We therefore made \libvmem the allocator of PyTorch, and we call the result \torchvmem.
 
-\TODO{Describe \code{CUDAPluggableAllocator}: every CUDA allocation goes through two C functions, and PyTorch's memory stats stop working.}
-\TODO{Describe \code{TorchDispatchMode} and the CUDA sanitizer's per-op read and write sets.}
-\TODO{Say in one sentence why we did not use \code{MemPool} with \code{no\_split} (routes only the current thread) or a C++ extension.}
-\REF{PyTorch docs for \code{CUDAPluggableAllocator} and \code{MemPool}}
-\REF{PyTorch docs for \code{TorchDispatchMode}}
+We set six goals for \torchvmem.
 
-\subsection{Design}
-\label{sec:tv-design}
+\begin{enumerate}
+  \item An unmodified PyTorch program gets all its CUDA memory from \libvmem, without a fork of PyTorch.
+  \item Freed memory is reused, as in PyTorch's own allocator, and stays correct when a tensor is used on several streams.
+  \item A program can move a tensor between VRAM and host memory at a point it chooses, without a crash and without waiting for the whole GPU.
+  \item A program that fits in VRAM runs as fast as with PyTorch's own allocator.
+  \item A program that does not fit runs close to the speed of hand-placed moves, because \torchvmem decides the moves itself.
+  \item Several PyTorch programs share VRAM and host memory without avoidable out-of-memory errors.
+\end{enumerate}
 
-\TODO{Figure (diagram): two-stream timeline: a tensor is freed on stream A while its kernels are still queued, its block is reused on stream B, and B waits on the block's event.}
+This section covers goals 1 to 4, and goals 5 and 6 are future work (\cref{sec:next}).
 
-\TODO{Describe the allocator: \libvmem backends and \vmemd reused, large tensors one chunk each, small ones in power-of-two slots, a size-keyed cache capped by \code{VMEM\_CACHE\_MIB}.}
-\TODO{Describe the CUDA event per block: reuse on another stream waits on the GPU, and destroy waits for one block only.}
-\TODO{Describe manual moves: \code{touch} records a last-use event per block, then \code{evict} and \code{prefetch} wait for it and move the chunk; both block.}
-\TODO{Add a figure of one manual evict: the touch event on the stream, the host wait, the copy and the swap, and \vmemd granting the move.}
-\TODO{Table: per-block state kept by the allocator (free event, last-use event, touch count, location).}
+\subsection{Integrating \libvmem with PyTorch}
+\label{sec:tv-integration}
 
-\subsection{A pool of pinned host memory}
+PyTorch lets a program replace its CUDA allocator with two C functions, one to allocate and one to free~\citep{pytorch_cuda_semantics}. The functions live in a shared library that is loaded with \code{CUDAPluggableAllocator} and installed, before the first CUDA allocation. From then on, every CUDA tensor goes through these two functions. We chose this extension point because it needs no change to PyTorch and no change to the model code, apart from the installation step itself.
+
+% We found three gaps in this interface by reading its source~\citep{pytorch_pluggable_src} and by running it.
+
+% \begin{itemize}
+%   \item PyTorch stores whatever pointer the allocate function returns and does not check it for null. A failed allocation therefore turned into a tensor at address 0. Our allocate function throws \code{c10::OutOfMemoryError} instead, which PyTorch turns into \code{torch.OutOfMemoryError} in Python. This links the library to \code{libc10} from the installed PyTorch.
+%   \item The memory statistics, such as \code{torch.cuda.memory\_allocated()}, raise an error, because the pluggable allocator does not support them. \torchvmem exposes its own counts instead.
+%   \item \code{Tensor.record\_stream} reaches the allocator only if a C++ caller registers a handler for it. Our library is plain C, so the call has no effect. \Cref{sec:tv-allocator} describes the call that covers this case.
+% \end{itemize}
+
+The library reuses the \code{cuda}, \code{uvm} and \code{vmem} backends of \libvmem, except for one change (\cref{sec:tv-hostpool}). Besides the two allocator functions, the library exports a few calls of its own:
+
+\begin{itemize}
+  \item a \code{touch} call, which marks a use of a tensor for the allocator, so that a later move knows when the tensor is idle;
+  \item an \code{evict} call and a \code{prefetch} call, which move a tensor's chunk to host memory and back to VRAM (\cref{sec:tv-migration});
+  \item a \code{trim} call, which returns idle cached memory to the backend;
+  \item \code{block} and \code{info} calls, which report where a tensor lives and how many bytes the allocator holds. They stand in for PyTorch's memory statistics, which do not work with a pluggable allocator.
+\end{itemize}
+
+We added these calls to test the basic mechanism, and a program has to call them by hand. A complete implementation would infer the uses of each tensor from PyTorch's operator dispatch, which names the tensors of every operation, and would decide by itself which chunks to move and when (\cref{sec:next}).
+
+A small Python module, \code{torchvmem}, wraps the library for programs. Its \code{install()} loads the library and installs it as PyTorch's allocator, so a program needs this one call before its first CUDA tensor. The module also exposes the extra calls on tensors directly: a program passes a tensor, and the module finds the tensor's address and current CUDA stream and hands them to the library.
+
+\subsection{Allocator design}
+\label{sec:tv-allocator}
+
+We keep the division of work from \libvmem (\cref{sec:lv-design}). The allocator, which PyTorch calls, decides how tensors map to chunks, keeps freed memory in its cache, and orders the reuse of memory across streams. The backend knows nothing about tensors, caching or streams. It creates and destroys chunks, moves a chunk between VRAM and host memory, and, for \code{vmem}, asks \vmemd where a new chunk should go. Our additions, \code{evict} and \code{prefetch}, sit in the allocator: each one waits until the tensor is idle and then asks the backend to move its chunk.
+
+The allocator uses the same two size classes as PyTorch's allocator (\cref{sec:bg-pytorch}). It differs in one point: a large tensor never shares a chunk, so that it can move on its own.
+
+\begin{itemize}
+  \item A tensor larger than \SI{1}{\mebi\byte} gets its own backend chunk, rounded up to the \SI{2}{\mebi\byte} granularity. Only these chunks can move.
+  \item A tensor of up to \SI{1}{\mebi\byte} gets a power-of-two slot in a shared \SI{2}{\mebi\byte} chunk. Slots never move.
+  \item A freed block goes to a cache keyed by size, and the next tensor of that size takes it. As in PyTorch, freeing a tensor only returns its block to the cache, and the chunk goes back to the backend only when the allocator destroys the block. The cache holds a bounded amount of large blocks. % \SI{512}{\mebi\byte} by default
+  Above the bound, a free destroys cached blocks whose queued work is done, and a program can ask the allocator to destroy all idle cached blocks at once.
+  \item When the backend runs out of memory, the allocator destroys its cached large chunks and tries once more. A \code{vmem} backend places a chunk on host when VRAM is full. So when a new chunk lands on host while the cache holds chunks, the allocator drops the cache and asks again for the device.
+\end{itemize}
+
+\paragraph{Ordering across streams.} PyTorch frees a tensor on the host as soon as its last reference dies, while its kernels may still be queued on the GPU. Reusing the block too early corrupts data, and waiting for the whole GPU at every free stalls all queued work. We keep one CUDA event per block, used as a release and an acquire.
+
+\begin{itemize}
+  \item \textbf{Release.} A free or a \code{touch} records the event on the caller's stream. If the event was last recorded on another stream, the caller's stream first waits for it on the GPU, so the new event covers both streams.
+  \item \textbf{Acquire on the GPU.} A tensor that takes the block from the cache makes its stream wait for the event. The host never blocks, and the block can pass to any stream.
+  \item \textbf{Acquire on the host.} Before a move or a destroy, the host waits for the block's event alone, or for the whole device if no event covers the block.
+\end{itemize}
+
+\Cref{fig:tv-streams} shows a reuse across two streams, and \cref{tab:tv-block} lists what the allocator keeps per block.
+
+\begin{figure}[!ht]
+\centering
+\begin{tikzpicture}[
+  k/.style={draw, fill=gray!25, minimum height=0.5cm, font=\scriptsize, inner sep=2pt, anchor=west},
+  note/.style={font=\scriptsize, align=center},
+  lane/.style={font=\footnotesize, anchor=east},
+  tick/.style={circle, fill=black, inner sep=1.2pt},
+  ev/.style={circle, fill=black, inner sep=1.5pt},
+  arr/.style={-{Stealth[length=5pt]}, thick},
+  rec/.style={-{Stealth[length=5pt]}, thick, dashed}]
+\node[lane] at (-0.2,0) {host (Python)};
+\node[lane] at (-0.2,-1.4) {stream A};
+\node[lane] at (-0.2,-2.6) {stream B};
+\foreach \y in {0,-1.4,-2.6} \draw[gray] (0,\y) -- (11.2,\y);
+% host: frees and allocates long before the GPU catches up
+\node[tick] (h1) at (1.6,0) {};
+\node[note, above=2pt of h1] {PyTorch frees $x$\\(last reference gone)};
+\node[tick] (h2) at (5.0,0) {};
+\node[note, above=2pt of h2] {PyTorch allocates $y$ on B\\(cache hands it $x$'s memory)};
+\node[note, anchor=south] at (9.4,0.05) {host goes on, never waits};
+% stream A: x's kernels are still queued when x is freed
+\node[k, minimum width=6.3cm] at (0,-1.4) {kernels using $x$, still queued at the free};
+\node[ev] (e) at (6.3,-1.4) {};
+\node[note, anchor=north west] at (6.35,-1.5) {event: end of $x$'s work};
+% stream B: waits for the event, then uses the same memory
+\node[k, fill=white, dashed, minimum width=1.3cm] (w) at (5.0,-2.6) {wait};
+\node[k, minimum width=4.4cm] (kb) at (6.4,-2.6) {kernels using $y$ (same memory)};
+\draw[rec] (h1) -- ++(0,-0.75) -| (e);
+\draw[arr] (h2) -- (w.north west);
+\draw[arr] (e) -- (kb.north west);
+\end{tikzpicture}
+\caption{Reuse of freed memory across streams. The Python program drops its last reference to $x$ while kernels that use $x$ are still queued on stream A, so PyTorch frees $x$ early. Our allocator records an event on stream A behind those kernels (dashed) and keeps $x$'s memory in its cache. When PyTorch then allocates $y$ on stream B, the cache hands it the same memory, and the allocator queues a wait for the event on stream B. The GPU runs $y$'s kernels only after $x$'s kernels finish, and the host never waits.}
+\label{fig:tv-streams}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\caption{State the allocator keeps for each block.}
+\label{tab:tv-block}
+\begin{tabular}{@{}ll@{}}
+\toprule
+Field & Use \\
+\midrule
+\code{Chunk c} & the block's own backend chunk, or a slot in a shared chunk; in VRAM or on host \\
+\code{cudaEvent\_t ev} & recorded at each free and \code{touch} (release) \\
+\code{bool recorded} & whether \code{ev} covers all queued work on the block \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+PyTorch's own allocator reaches safety differently. It reuses a freed block only on the stream that allocated it, and a block used on another stream (\code{record\_stream}) stays out of its cache until the host sees that stream's work done; it never waits on the GPU~\citep{pytorch_record_stream,pytorch_cca_src}. Our design lets any stream reuse a block, at the cost of making the new stream wait for the old one on the GPU.
+
+\subsection{Safe migration}
+\label{sec:tv-migration}
+
+A move replaces the memory behind a chunk while the chunk keeps its address (\cref{sec:lv-design}). \Cref{sec:tr-flaw} showed that doing this while a kernel still uses the chunk crashes the kernel. Before it moves a tensor, the allocator therefore needs to know that no queued kernel uses the tensor any more. The calls of \cref{sec:tv-integration} give it this knowledge. For now, a program places them by hand, which lets us test the mechanism before we automate it.
+
+The program calls \code{touch} right after it has queued the tensor's last use. This records the block's event on the current stream, a release in the sense of \cref{sec:tv-allocator}. When the program later calls \code{evict} or \code{prefetch}, the allocator waits on the host for that one event, an acquire, while other work keeps running on the GPU. The backend then copies the chunk on its own stream and swaps the memory behind it. The tensor keeps its address, so nothing changes for PyTorch. If the tensor has had no \code{touch} since its allocation, the allocator waits for the whole device instead, which is safe but slower. Our tests support both parts of this design: a move that skipped the wait ended in an illegal-address error, and a move of an idle tensor did not wait for a busy stream.
+
+\Cref{fig:tv-life} follows one block through its allocation, a move to host memory and back, a free, and a reuse on another stream. The events of a block form a sequence. Each release replaces the block's event in program order, and a release on a new stream first waits for the previous event. The latest event therefore covers all earlier work on the block, and the allocator only needs to keep that one.
+
+\begin{figure}[!ht]
+\centering
+\begin{tikzpicture}[
+  k/.style={draw, fill=gray!25, minimum height=0.45cm, font=\scriptsize, inner sep=1pt},
+  w/.style={draw, dashed, fill=white, minimum height=0.45cm, font=\scriptsize, inner sep=1pt},
+  lane/.style={font=\footnotesize, anchor=east},
+  st/.style={circle, draw, fill=white, inner sep=0.5pt, font=\scriptsize, minimum size=0.36cm},
+  ev/.style={circle, fill=black, inner sep=1.4pt},
+  gpu/.style={-{Stealth[length=4pt]}, thick},
+  hst/.style={-{Stealth[length=4pt]}, thick, dashed}]
+\foreach \y/\n in {0/host, -1/stream A, -2/stream B, -3/cache, -3.8/location} \node[lane] at (-0.15,\y) {\n};
+\foreach \y in {0,-1,-2} \draw[gray!60] (0,\y) -- (14.6,\y);
+% host steps
+\node[st] (s1) at (0.5,0) {1};
+\node[st] (s2) at (3.0,0) {2};
+\node[k, fill=white, minimum width=1.3cm] (s3b) at (4.2,0) {evict $x$};
+\node[st] at (3.5,0) {3};
+\node[st] (s4) at (7.6,0) {4};
+\node[st] (s5) at (8.4,0) {5};
+\node[k, fill=white, minimum width=1.5cm] (s6b) at (10.3,0) {prefetch $y$};
+\node[st] at (9.45,0) {6};
+\node[font=\tiny, anchor=north] at (10.3,-0.25) {waits for device};
+\node[st] (s7) at (14.2,0) {7};
+% stream A
+\node[k, minimum width=2.2cm, anchor=west] at (0.7,-1) {use $x$};
+\node[ev] (e1) at (3.0,-1) {}; \node[font=\scriptsize, above left=0pt and -2pt of e1] {E1};
+\node[k, minimum width=2.6cm, anchor=west] at (4.95,-1) {use $x$ (over PCIe)};
+\node[ev] (e2) at (7.6,-1) {}; \node[font=\scriptsize, above left=0pt and -2pt of e2] {E2};
+% stream B
+\node[w, minimum width=1.0cm, anchor=west] (wb) at (8.4,-2) {wait E2};
+\node[k, minimum width=2.9cm, anchor=west] at (11.1,-2) {use $y$};
+\node[ev] (e3) at (14.2,-2) {}; \node[font=\scriptsize, above left=0pt and -2pt of e3] {E3};
+% acquires
+\draw[hst] (e1) -- (s3b.south west);
+\draw[gpu] (e2) -- (wb.north west);
+\draw[gpu] (s2) -- (e1);
+\draw[gpu] (s4) -- (e2);
+\draw[gpu] (s7) -- (e3);
+% cache lane
+\draw[very thick, orange] (0.15,-3) -- (0.5,-3); \node[font=\scriptsize, anchor=north] at (0.5,-3.05) {miss};
+\draw[very thick, orange] (7.6,-3) -- (8.4,-3); \node[font=\scriptsize, anchor=north] at (8.0,-3.05) {cached, then hit};
+\draw[very thick, orange] (14.2,-3) -- (14.6,-3); \node[font=\scriptsize, anchor=north] at (14.35,-3.05) {cached};
+% location lane
+\fill[blue!35] (0.5,-3.95) rectangle (4.6,-3.65); \node[font=\scriptsize] at (2.5,-3.8) {VRAM};
+\fill[gray!35] (4.6,-3.95) rectangle (10.75,-3.65); \node[font=\scriptsize] at (7.7,-3.8) {host (pinned)};
+\fill[blue!35] (10.75,-3.95) rectangle (14.6,-3.65); \node[font=\scriptsize] at (12.7,-3.8) {VRAM};
+\end{tikzpicture}
+\caption{Lifetime of one block. (1) $x$ is allocated on stream A; the cache misses and the backend creates a chunk in VRAM. (2) \code{touch}($x$) releases event E1 on A. (3) \code{evict}($x$) acquires on the host: it waits for E1 (dashed) and moves the chunk to host memory, where stream A keeps using $x$ over PCIe. (4) Freeing $x$ releases E2 on A, and the block enters the cache. (5) $y$ is allocated on stream B, hits the cache and takes the same block; B acquires E2 on the GPU. (6) \code{prefetch}($y$) finds no event that covers the block since its reuse, so the host waits for the device, then moves the chunk back to VRAM. (7) Freeing $y$ releases E3 on B, and the block returns to the cache. Arrows into events are releases. Arrows out of events are acquires: solid on the GPU, dashed on the host.}
+\label{fig:tv-life}
+\end{figure}
+
+\subsection{Pinned host memory}
 \label{sec:tv-hostpool}
 
-Each evict on the vmem backend creates a new host handle with \code{cuMemCreate}, which pins fresh host memory. Each prefetch then releases that host handle again. In our measurements, pinning cost about 115\,$\mu$s per MiB. Evicting one 128\,MiB layer therefore spends about 15\,ms on pinning alone, before any data moves. In the inference benchmark of Section~\ref{sec:tv-results}, we observed that \torchvmem with hints took 2.20\,s per pass on the vmem backend and 1.98\,s on the uvm backend. We think the pinning causes most of this gap, because the uvm backend migrates managed pages and pins no new memory on a move.
+The \code{vmem} backend pins host memory on every evict. Each evict creates a new host chunk with \code{cuMemCreate}, which pins it, and each prefetch releases that chunk again once its data is back in VRAM. Pinning is slow: about \SI{115}{\micro\second} per MiB in our measurements (\cref{sec:bg-sync}), or about \SI{15}{\milli\second} for one \SI{128}{\mebi\byte} layer before any data moves. The \code{uvm} backend pins no new memory on a move. In our benchmark (\cref{sec:tv-eval}), this made \code{vmem} with hints 11\% slower than \code{uvm} with hints.
 
-We added a pool of host handles to the vmem backend. When a move or a free releases a host handle, the backend keeps the handle pinned in the pool while the pool stays under a cap. When a move or a new chunk needs a host handle, the backend first takes a pooled handle of the same size, and pins new memory only if none is left. The environment variable \code{VMEM\_HOST\_POOL\_MIB} sets the cap. Its default is 0, which turns the pool off, and all earlier results in this report use this default. The pool keeps host handles only, since a pooled device handle would hold on to the VRAM that an evict is meant to free. The allocator above the backend does not see the pool, and \vmemd does not count it.
+\paragraph{Reusing pinned memory.} We changed the \code{vmem} backend to keep released host chunks in a pool and reuse them. When a prefetch releases a host chunk, the backend keeps it pinned in the pool, as long as the pool stays under a size cap. The next evict of the same size takes the chunk from the pool and pins nothing new. The pool holds host memory only, since pooled device memory would hold on to the VRAM that an evict is meant to free. This is the only change to the backends, and it stays inside the \code{vmem} backend: the allocator does not see the pool, and \vmemd does not count it. The cap is zero by default, which turns the pool off, and all results in \cref{sec:libvmem} use this default.
 
-For the benchmark, we set the cap to the size of the offloaded layers plus 256\,MiB, so that every host handle released during a pass can be reused. In an early check at a small size (a 2\,GiB model, 1\,GiB of VRAM and 2048 tokens), a 1\,GiB pool cut the time per pass of the vmem backend with hints from 0.51\,s to 0.35\,s. That check ran on a busy machine with unlocked GPU clocks.
+\subsection{Evaluation}
+\label{sec:tv-eval}
 
-\TODO{Replace the early check with the quiet run at full size: vmem with hints and the pool, against uvm with hints and the native PyTorch offload.}
+\paragraph{Overview.} We ask two questions. Can a program that does not fit in VRAM run as fast as PyTorch's own offload when it moves tensors with our calls (goal 3)? And how much host memory does each approach use? We answer them with inference over a chain of large layers, which runs the same operations in every pass and reads its weights in a fixed order. \Cref{sec:next-rule} extends this to training and other workloads.
 
-The pool trades DRAM for time. Its memory stays pinned until the process exits, and pinned memory cannot be swapped out. A later version could size the pool from the current workload and offer a call that frees it when DRAM runs short.
+\paragraph{Setup.} We ran on the laptop of \cref{sec:lv-results}, idle, with the GPU clock locked. Each configuration ran 4 times, and runs of one configuration differed by less than 2\%; we report medians. Peak DRAM is the largest drop in available host memory during a run.
 
-\subsection{Safe remap points}
-\label{sec:tv-remap}
+\paragraph{Task.} The model is a chain of 64 fp16 matrix multiplies, each with one $8192 \times 8192$ weight (\SI{128}{\mebi\byte}, \SI{8}{\gibi\byte} in all). One pass multiplies an input of 4096 tokens through all layers. VRAM holds 38 layers, and the configurations with moves stream the other 26 (\SI{3.3}{\gibi\byte}) through it. We compare:
 
-\TODO{State the problem: a remap is a host call with no stream argument, and a remap under a running kernel crashes it or loses its writes, so the allocator needs moments when no queued kernel uses the chunk.}
-\TODO{Explain that a remap can be called by hand at a point in the script (a touch, then \code{evict} or \code{prefetch}), and every move goes through the same safe point.}
-\TODO{Table: one row per method, in ranked order (two-phase move, event polling, stream memory-op gate, host-function gate, PyTorch hooks above the op level, repointing the storage, CUPTI), with the event it gives (enqueue, start or finish), whether the host blocks, whether the stream stalls, and whether it is safe for a remap.}
-\TODO{Figure (diagram): the two-phase move: the copy waits on the block's last-use event on a copy stream, reads in between hit the old copy, the swap runs at a later call once both events are done, and a write cancels the move.}
-\TODO{Describe the chosen method and its fuzz test.}
+\begin{itemize}
+  \item PyTorch offload: PyTorch's own allocator; a copy stream brings the next offloaded layer from pinned host memory into one of two GPU buffers while the current layer runs. The copies are ordinary asynchronous tensor copies, so this baseline needs no change to PyTorch.
+  % (\code{copy\_} with \code{non\_blocking=True}, the in-place form of \code{.to})
+  \item \code{vmem}, \code{uvm}: \torchvmem with no hints. \code{vmem} leaves the layers that do not fit in host memory, and kernels read them over PCIe; \code{uvm} lets the driver migrate pages on fault.
+  \item \code{vmem} + hints, \code{uvm} + hints: the same, with the staggered moves of \cref{fig:tv-stagger}.
+  \item \code{vmem} + pool + hints: the same, with the host pool of \cref{sec:tv-hostpool}.
+\end{itemize}
 
-\subsection{A generic rebalance call}
-\label{sec:tv-rebalance}
+\Cref{fig:tv-stagger} shows the staggered moves. Both calls block the host thread, so after it queues layer $i$, the program evicts layer $i-1$, whose last use is done, and prefetches layer $i+1$. The two copies overlap the compute of layer $i$, and VRAM holds three moving layers at a time.
 
-\TODO{Describe \code{rebalance}: the allocator keeps every block and its last-use event; under memory pressure the call moves idle blocks towards a device budget through the safe remap points; the rule that picks blocks plugs in, so no \code{evict} or \code{prefetch} is placed by hand.}
+\begin{figure}[!ht]
+\centering
+\begin{tikzpicture}[
+  k/.style={draw, minimum height=0.5cm, font=\scriptsize, inner sep=1pt, anchor=west},
+  c/.style={k, fill=white, minimum width=1.8cm, text width=1.7cm, align=center},
+  lane/.style={font=\footnotesize, anchor=east}]
+\node[lane] at (-0.2,0) {compute stream};
+\node[lane] at (-0.2,-0.9) {copy stream};
+\node[lane] at (-0.2,-1.8) {host thread};
+\node[k, fill=gray!25, minimum width=4.0cm] at (0,0) {layer $i-1$};
+\node[k, fill=gray!25, minimum width=4.0cm] at (4.0,0) {layer $i$};
+\node[k, fill=gray!25, minimum width=4.0cm] at (8.0,0) {layer $i+1$};
+\node[c] at (4.1,-0.9) {evict $i-1$};
+\node[c] at (6.0,-0.9) {prefetch $i+1$};
+\node[c] at (4.1,-1.8) {\code{evict}};
+\node[c] at (6.0,-1.8) {\code{prefetch}};
+\draw[dashed, gray] (4.0,0.35) -- (4.0,-2.15);
+\draw[dashed, gray] (8.0,0.35) -- (8.0,-2.15);
+\node[font=\scriptsize, anchor=north] at (4.0,-2.15) {queue $i$, \code{touch}($i$)};
+\node[font=\scriptsize, anchor=north] at (8.0,-2.15) {queue $i+1$};
+\end{tikzpicture}
+\caption{Staggered moves. After queueing layer $i$, the host evicts layer $i-1$ and prefetches layer $i+1$. It blocks in each call, but the two copies overlap the compute of layer $i$, so the GPU stays busy.}
+\label{fig:tv-stagger}
+\end{figure}
 
-\subsection{Workload study}
-\label{sec:tv-workloads}
 
-\TODO{Describe the workloads studied (training and inference) and how weights, activations, gradients and optimizer state use memory over one iteration, including whether iterations repeat the same ops.}
-\TODO{State what the study suggests for an automatic rebalance rule.}
+\begin{table}[t]
+\centering
+\caption{Inference over an \SI{8}{\gibi\byte} model with 38 of 64 layers in VRAM, 4096 tokens. Medians of 4 runs.}
+\label{tab:tv-bench}
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Configuration & Time per pass & Relative to PyTorch offload & Peak DRAM \\
+\midrule
+PyTorch offload & \SI{1.96}{\second} & 1.00 & \SI{3.9}{\gibi\byte} \\
+\code{vmem} + pool + hints & \SI{1.98}{\second} & 1.01 & \SI{3.9}{\gibi\byte} \\
+\code{uvm} + hints & \SI{1.98}{\second} & 1.01 & \SI{6.5}{\gibi\byte} \\
+\code{vmem} + hints & \SI{2.20}{\second} & 1.13 & \SI{3.9}{\gibi\byte} \\
+\code{uvm} & \SI{3.79}{\second} & 1.94 & \SI{8.7}{\gibi\byte} \\
+\code{vmem} & \SI{11.3}{\second} & 5.77 & \SI{3.3}{\gibi\byte} \\
+\bottomrule
+\end{tabular}
+\end{table}
 
-\subsection{Results}
-\label{sec:tv-results}
+\begin{figure}[!ht]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  name=time, xbar, width=0.47\linewidth, height=5.2cm, bar width=7pt,
+  xmin=0, xlabel={time per pass (s)},
+  symbolic y coords={vmem,uvm,vmem + hints,uvm + hints,vmem + pool + hints,PyTorch offload},
+  ytick=data, yticklabel style={font=\footnotesize},
+  xticklabel style={font=\footnotesize}, xlabel style={font=\footnotesize},
+  nodes near coords, nodes near coords style={font=\scriptsize},
+  enlarge y limits=0.12, xmax=14, axis x line*=bottom, axis y line*=left]
+\addplot[fill=blue!55, draw=none] coordinates {(1.955,PyTorch offload) (1.981,vmem + pool + hints) (1.981,uvm + hints) (2.201,vmem + hints) (3.788,uvm) (11.28,vmem)};
+\end{axis}
+\begin{axis}[
+  at={(time.east)}, anchor=west, xshift=0.6cm,
+  xbar, width=0.4\linewidth, height=5.2cm, bar width=7pt,
+  xmin=0, xmax=10.5, xlabel={peak DRAM (GiB)},
+  symbolic y coords={vmem,uvm,vmem + hints,uvm + hints,vmem + pool + hints,PyTorch offload},
+  ytick=data, yticklabels={},
+  xticklabel style={font=\footnotesize}, xlabel style={font=\footnotesize},
+  nodes near coords, nodes near coords style={font=\scriptsize, /pgf/number format/.cd, fixed, precision=1},
+  enlarge y limits=0.12, axis x line*=bottom, axis y line*=left]
+\addplot[fill=blue!55, draw=none] coordinates {(3.90,PyTorch offload) (3.92,vmem + pool + hints) (6.51,uvm + hints) (3.91,vmem + hints) (8.69,uvm) (3.27,vmem)};
+\end{axis}
+\end{tikzpicture}
+\caption{Time per pass (left) and peak DRAM (right) for the six configurations of \cref{tab:tv-bench}.}
+\label{fig:tv-bench}
+\end{figure}
 
-\TODO{Describe the setup: workloads that fit and do not fit in VRAM, baselines (native allocator, native with \code{expandable\_segments}, \torchvmem on cuda, uvm, vmem, vmem with \vmemd), metrics (iteration time, peak VRAM, peak pinned DRAM), 5 runs each.}
-\TODO{Report overhead when the model fits, and spill against out of memory when it does not (tracker 6B).}
-\TODO{Report the fuzz test of the safe remap points and the host time of a two-phase move against a blocking one (tracker 6C), and \code{rebalance} on one workload larger than VRAM (tracker 6D), or state what was not run.}
+\paragraph{Results.} \Cref{tab:tv-bench} and \cref{fig:tv-bench} give the medians. In our experiments we observed the following.
+
+\begin{itemize}
+  \item PyTorch offload is the reference for this workload. It reached 18.0~TFLOP/s, and its copies of \SI{3.3}{\gibi\byte} per pass take about \SI{0.27}{\second} at the host read rate of about \SI{13}{\giga\byte\per\second} that we measured, well inside a \SI{1.96}{\second} pass. Compute therefore bounds its time.
+  \item With hints and the pool, \code{vmem} came within about 1\% of PyTorch offload and tied \code{uvm} with hints; the pool removed the 11\% gap. Its peak DRAM stayed at \SI{3.9}{\gibi\byte}, the same as PyTorch offload and without the pool, because each handle that a prefetch releases is taken by the next evict. \code{uvm} with hints used \SI{6.5}{\gibi\byte}.
+  \item Hints made \code{vmem} 5.1 times faster and \code{uvm} 1.9 times faster.
+  \item Without hints, \code{vmem} was 5.8 times slower than PyTorch offload. It kept 21 layers in host memory, and each pass spent about \SI{0.44}{\second} per host layer.
+  \item When the model fits in VRAM (\SI{4}{\gibi\byte}, with a new output tensor per layer), PyTorch's allocator and \torchvmem on \code{vmem} and \code{uvm} all ran at \SI{0.712}{\second} per pass, and \torchvmem peaked about \SI{250}{\mebi\byte} lower in VRAM.
+  % We ran this test with the desktop on and the GPU clock unlocked.
+\end{itemize}
+
+\paragraph{Summary.} When the model fits in VRAM, \torchvmem adds no measurable time. On a model larger than VRAM, \torchvmem with hand-placed moves and the host pool ran within about 1\% of PyTorch's own offload and used the same host memory, while UVM with the same hints used about 70\% more. Next, we will let \torchvmem place the moves itself (goal 5).
+

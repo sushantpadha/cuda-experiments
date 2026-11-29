@@ -1,7 +1,6 @@
 \section{Survey}
 \label{sec:survey}
 
-\TODO{Add Screenshots of nixie and prism Architectures.}
 We survey two systems that share GPU memory between processes, and the Unified Memory (UVM) mechanisms of CUDA.
 
 \paragraph{Nixie.}
@@ -16,12 +15,12 @@ Once its data is back, the incoming application only checks the flag at each lau
 Nixie therefore shares the GPU in time only, and it needs no hints from the application.
 
 % Screenshot: Nixie, Figure 2 (architecture overview), arXiv 2601.11743
-% \begin{figure}[t]
-% \centering
-% \includegraphics[width=0.9\linewidth]{figures/nixie-architecture.png}
-% \caption{Architecture of Nixie, with the shim in each application, the daemon with its scheduler queue, the GPU memory and the shared pinned host memory. Reproduced from Figure 2 of \citet{xu2026nixie}.}
-% \label{fig:survey-nixie}
-% \end{figure}
+\begin{figure}[!ht]
+\centering
+\includegraphics[width=0.7\linewidth]{figures/nixie-architecture.png}
+\caption{Architecture of Nixie, with the shim in each application, the daemon with its scheduler queue, the GPU memory and the shared pinned host memory. Reproduced from Figure 2 of \citep{xu2026nixie}.}
+\label{fig:survey-nixie}
+\end{figure}
 
 \paragraph{Prism.}
 Prism targets the serving of many LLMs on shared GPUs, where most models are idle most of the time and traffic comes in bursts \citep{yu2026prism}.
@@ -35,12 +34,12 @@ It also enforces a memory limit for each model, and the limits of the other mode
 Prism shares memory in time and in space, but it works inside LLM serving engines.
 
 % Screenshot: Prism, Figure 3 (system architecture and design overview), arXiv 2505.04021
-% \begin{figure}[t]
-% \centering
-% \includegraphics[width=0.9\linewidth]{figures/prism-overview.png}
-% \caption{Architecture of Prism, with the frontend, the global scheduler, the GPU groups, kvcached and the eviction of idle models to host memory. Reproduced from Figure 3 of \citet{yu2026prism}.}
-% \label{fig:survey-prism}
-% \end{figure}
+\begin{figure}[!ht]
+\centering
+\includegraphics[width=0.75\linewidth]{figures/prism-overview.png}
+\caption{Architecture of Prism, with the frontend, the global scheduler, the GPU groups, kvcached and the eviction of idle models to host memory. Reproduced from Figure 3 of \citep{yu2026prism}.}
+\label{fig:survey-prism}
+\end{figure}
 
 \paragraph{UVM.}
 UVM gives one pointer that is valid on the host and on the device, and the driver migrates pages on demand.
@@ -62,13 +61,32 @@ We took four ideas from these systems. Each subsection below states one idea, wh
 \subsection{Keep the address, change the backing}
 \label{sec:survey-va}
 
-\TODO{Figure (diagram): one virtual range whose physical backing moves from VRAM to host while the pointer stays the same.}
-
+\Cref{fig:survey-va} shows the idea.
 Both systems reserve a range of GPU virtual addresses and decide later which physical memory backs it.
 Nixie reserves addresses through the CUDA VMM API and maps them to different physical allocations before and after a migration, so the pointers of the application stay valid \citep{xu2026nixie}.
 In Prism, each engine reserves a large virtual range, and kvcached maps physical pages into it on demand in 2~MB units through the VMM API \citep{yu2026prism}.
 Nixie uses the idea to move memory between tiers, and Prism uses it to grow and shrink the memory of a model.
 We apply it to every chunk in \libvmem and \torchvmem: a chunk keeps its address while its backing moves between VRAM and pinned host memory.
+
+\begin{figure}[!ht]
+\centering
+\begin{tikzpicture}[
+  mem/.style={draw, fill=gray!15, font=\footnotesize, minimum width=2.6cm, minimum height=0.6cm},
+  va/.style={draw, fill=blue!8, font=\footnotesize\ttfamily, minimum width=2.6cm, minimum height=0.6cm},
+  arr/.style={-{Stealth[length=2mm]}}]
+\node[font=\footnotesize\bfseries] at (0,1.2) {before the move};
+\node[va] (a1) at (0,0.5) {p = 0x7f..000};
+\node[mem] (d1) at (0,-0.8) {VRAM};
+\draw[arr] (a1) -- node[right, font=\scriptsize] {mapped} (d1);
+\node[font=\footnotesize\bfseries] at (6,1.2) {after the move};
+\node[va] (a2) at (6,0.5) {p = 0x7f..000};
+\node[mem] (h2) at (6,-0.8) {pinned host};
+\draw[arr] (a2) -- node[right, font=\scriptsize] {mapped} (h2);
+\draw[arr, thick] (1.7,-0.15) -- node[above, font=\scriptsize] {copy, unmap, map} (4.3,-0.15);
+\end{tikzpicture}
+\caption{Keep the address, change the backing. The pointer stays the same while its physical memory moves from VRAM to pinned host memory.}
+\label{fig:survey-va}
+\end{figure}
 
 \subsection{One manager sees every tenant}
 \label{sec:survey-manager}
@@ -81,10 +99,29 @@ We apply the idea in \vmemd, which counts the VRAM and host memory of every tena
 \subsection{The tenant knows what is cheap to reclaim}
 \label{sec:survey-balloon}
 
-\TODO{Figure (diagram): the manager sets a target and the tenant gives back clean or idle memory to meet it (balloon inflate and deflate).}
+\begin{figure}[!ht]
+\centering
+\begin{tikzpicture}[
+  arr/.style={-{Stealth[length=2mm]}},
+  seg/.style={draw, minimum height=0.6cm, font=\scriptsize}]
+\node[draw, rounded corners=2pt, font=\footnotesize, align=center, fill=blue!8] (m) at (3.5,1.6) {manager\\sets a target per tenant};
+\node[font=\footnotesize, anchor=east] at (-0.1,0) {tenant A};
+\node[seg, fill=gray!40, minimum width=2.4cm, anchor=west] (a1) at (0,0) {in use};
+\node[seg, fill=white, minimum width=1.6cm, right=0pt of a1] (a2) {idle, given back};
+\node[font=\footnotesize, anchor=east] at (-0.1,-0.9) {tenant B};
+\node[seg, fill=gray!40, minimum width=2.4cm, anchor=west] (b1) at (0,-0.9) {in use};
+\node[seg, fill=green!15, minimum width=1.6cm, right=0pt of b1] (b2) {grows};
+\draw[arr] (m) -- node[right, font=\scriptsize, align=left] {shrink:\\inflate balloon} (a2.north);
+\draw[arr] (a2.south) -- (b2.north);
+\node[font=\scriptsize, align=left, anchor=west] at (5.0,-0.45) {the tenant picks what\\to give back: clean\\or idle memory first};
+\end{tikzpicture}
+\caption{Ballooning. The manager asks a tenant to shrink, and the tenant chooses which memory to give back, because it knows which memory is idle or clean. Another tenant then uses the freed memory.}
+\label{fig:survey-balloon}
+\end{figure}
 
-\TODO{Idea: ask the tenant to give memory back, because it knows which memory is clean or idle (Prism's ballooning, after VMware ESX). Applied: explicit hints in \libvmem, op read and write sets in \torchvmem.}
-\REF{Waldspurger, Memory resource management in VMware ESX Server, OSDI 2002}
+A manager can see how much memory each tenant uses, but only the tenant knows which of its memory is idle and which is clean, that is, unchanged since its last copy elsewhere. VMware ESX Server used this observation for virtual machines~\citep{waldspurger2002esx}. A balloon driver inside each guest allocates memory when the hypervisor asks for it, so the guest operating system itself picks the pages to give up. Prism applies the same idea to LLM serving~\citep{yu2026prism}. Its balloon driver, kvcached, reclaims memory from idle models to load the weights of new ones, and shrinks the KV cache of models with few requests. \Cref{fig:survey-balloon} shows the idea.
+
+We apply it in two ways. In \libvmem, the application passes this knowledge as explicit \code{evict} and \code{prefetch} hints. In \torchvmem, PyTorch already knows which tensors each operation reads and writes, so the allocator can find idle and clean tensors without hints from the user.
 
 \subsection{Move memory only when it is idle}
 \label{sec:survey-idle}
@@ -93,13 +130,10 @@ Nixie moves the memory of an application only after the application has stopped.
 Before a switch, the shim blocks new kernel launches and waits for the outstanding kernels to finish, and only then do the migrations start \citep{xu2026nixie}.
 Prism frees memory only after the requests that use it have finished \citep{yu2026prism}.
 Moving memory under a running kernel is unsafe.
-In our experiments, remapping a buffer while a kernel read it crashed the kernel or lost its writes (\cref{sec:tr-flaw}).
+In our experiments, remapping a buffer while a kernel wrote to it crashed the kernel in 20 of 20 trials (\cref{sec:tr-flaw}).
 In \libvmem, memory in use never moves, and a hint takes effect after a synchronization.
 
-\TODO{Check this line and table.}
-In \torchvmem, a block moves after its last-use event.
-
-\TODO{End the section with a table: rows are Nixie, Prism, plain UVM, tuned UVM; columns are time sharing, space sharing, general workloads, userspace, per-buffer control.}
+In \torchvmem, a move waits for the event that marks the last queued use of the block.
 
 \begin{table}[h]
 \centering
@@ -121,3 +155,18 @@ Tuned UVM & Driver & Driver & Yes & Yes & Yes \\
 \end{table}
 
 % Only the UVM rows give per-buffer control for general workloads, and there the driver, not a manager, decides how memory is shared between processes.
+\subsection{Design goals}
+\label{sec:survey-goals}
+
+No row of \cref{tab:survey-gap} has every column. Nixie and plain UVM share memory, but the program has no say in where its data lives. Prism gives control, but only for LLM serving. From this gap we set six goals. Every design in the following sections is measured against them.
+
+\begin{enumerate}[label=G\arabic*.]
+  \item A program whose data does not fit in VRAM keeps running in host memory, more slowly, and never fails for lack of VRAM.
+  \item Several programs share VRAM and host memory while they run at the same time, and also when they take turns.
+  \item The system runs in userspace on the stock driver.
+  \item The system serves general GPU workloads, not one kind of application.
+  \item Each buffer can be placed and moved on its own, and one manager sees and limits the memory of every program.
+  \item Memory that a queued or running kernel may use never moves.
+\end{enumerate}
+
+\Cref{sec:transparent} meets G1 to G4 but breaks G6. \libvmem (\cref{sec:libvmem}) is built for all six, but the program must place its hints by hand. We have not yet run it under MPS, so our tests cover only programs that take turns on the GPU. \torchvmem (\cref{sec:torchvmem}) finds these hints itself for PyTorch programs.
