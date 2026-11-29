@@ -42,6 +42,17 @@ tv.install()                 # before the first CUDA tensor
 model = MyModel().cuda()     # every CUDA tensor now comes from libvmem
 ```
 
+`install()` is two PyTorch calls. To load the `.so` by hand (for example to pass your own path), do the same:
+
+```python
+import torch
+so = "libvmem/bin/libtorchvmem.so"   # built by `make torch`
+torch.cuda.memory.change_current_allocator(
+    torch.cuda.memory.CUDAPluggableAllocator(so, "vmem_alloc", "vmem_free"))
+```
+
+This must run before the first CUDA allocation. The `tv.evict`, `tv.prefetch` and `Harness` calls still need `install()`, since it also binds the extra C functions.
+
 The allocator reuses the `libvmem` backends (`../src/backends/`) as they are, but not the older `../src/libvmem.cuh`. That one has no caching and no idea of streams.
 
 - A tensor larger than 1 MiB gets its own backend chunk, rounded up to 2 MiB. Only these chunks can move later.

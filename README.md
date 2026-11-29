@@ -31,7 +31,7 @@ Current work is a basic PyTorch integration (tracker 6B to 6E), the report and i
 | v0 primitives | done; showed that live remap is impossible in userspace | [`primitives/`](primitives/) |
 | libvmem + vmemd | `cuda`, `uvm` and `vmem` backends and the `vmemd` broker done and tested (up to four processes at once, no MPS; `cuda` and `uvm` baselines run, timing comparison pending); on hold for the PyTorch work | [`libvmem/`](libvmem/) |
 | UVM vs. VMM experiments | planned (5B, 5C), parked until the report is done | [`notes/pytorch-plan.md`](notes/pytorch-plan.md) |
-| PyTorch integration | current: allocator (6B), safe remap points (6C), `rebalance` call (6D), workload study (6E); smart rebalance rule (6F) and reclaim (6G) parked | [`notes/pytorch-plan.md`](notes/pytorch-plan.md) |
+| PyTorch integration | current: allocator (6B, cache fix 6Bi), safe remap points (6C), `rebalance` call (6D), workload study (6E); smart rebalance rule (6F) and reclaim (6G) parked | [`notes/pytorch-plan.md`](notes/pytorch-plan.md) |
 | VMM call latency | done, compared with `cudaMalloc` and `cudaMallocManaged` | [`experiments/vmm-latency/`](experiments/vmm-latency/) |
 | Compute sharing, eviction signals | done | [`notes/compute-sharing.md`](notes/compute-sharing.md), [`notes/eviction-signals.md`](notes/eviction-signals.md), [`experiments/lookups/`](experiments/lookups/) |
 | Related work | Nixie, Prism read; MSched next | [`notes/nixie.md`](notes/nixie.md), [`notes/prism.md`](notes/prism.md) |

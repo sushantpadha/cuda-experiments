@@ -1,52 +1,51 @@
 # Tracker
 
-**libvmem**: VMM-based Generalized GPU Memory Virtualization for Multi-Tenant applications. Several processes share one GPU at the same time. Apps call a slab allocator directly; a daemon (`vmemd`) picks VRAM or pinned host memory for each new chunk. Memory in use never moves.
+**libvmem**: VMM-based Generalized GPU Memory Virtualization for Multi-Tenant applications. Processes share one GPU; each chunk lives in VRAM or pinned host memory, placed by `vmemd`.
 Sushant Padha (S), Koduru Tejeswar (K). Mentor: Prof. Purushottam Kulkarni. IIT Bombay, CSE.
 
-This file is the authoritative source for goals, subgoals, priorities and status. Other docs link here by ID.
-Status: `[ ]` pending, `[~]` in progress, `[x]` done (remove and move to Log). Goals are numbered 1, 2; subgoals 1A, 1B; sub-subgoals 1Ai, 1Aii.
-Timeline: full project about 1.5 months. No code deadline.
-Current stage (from 2026-11-16, about one week): a basic PyTorch integration (6B to 6E), the report (goal 7) with its slides (7I), and the 1Biv repeat runs the results need. Everything else is parked under "After the report".
+Authoritative list of goals and status; other docs link here by ID. Status: `[ ]` pending, `[~]` in progress; done items move to the Log. IDs: goal 1, subgoal 1A, sub-subgoal 1Ai.
+Current stage (from 2026-11-16, about 1.5 months in total): PyTorch integration (6B to 6E), the report and slides (7), the 1Biv repeat runs. The rest is parked below.
 
 ## 1. Prototype
 
-1A (v0 primitives) is done; see the Log. 1B (`libvmem` + `vmemd`) has the `cuda`, `uvm` and `vmem` backends and the `vmemd` broker working, and is on hold apart from 1Biv.
+1A primitives done; 1B `libvmem` + `vmemd` done and on hold.
 
-- [~] 1Biv Tests: multi-process runs with the `vmem`, `uvm` and `cuda` backends as baselines. `make test-pair`, `make stress`, `make test-workers-gemm`, `-image` and `-mix` pass; `make trace-all` traces all five backends into `libvmem/analysis/`, results in `libvmem/tests/RESULTS.md`. Left: run each four-process test 5 times and report median and range (needed for 7E)
+- [~] 1Biv Repeat each four-process test 5 times, report median and range (libvmem/tests/RESULTS.md)
 
 ## 6. PyTorch integration (torch-vmem)
 
-Plan, design choices and hypotheses H1 to H3: `notes/pytorch-plan.md`. Basic version only. 6C to 6E build on each other in order; the smart rebalance rule itself (6F) is parked.
+Plan: `notes/pytorch-plan.md`. 6C, 6D and 6E build on each other in order.
 
-- [~] 6B PyTorch on `libvmem`, no hints: allocator built and tested (`libvmem/torch/`: `CUDAPluggableAllocator`, capped block cache, event per block, policy harness; `make test-torch` passes on `cuda`, `uvm`, `vmem`). Left: run one script on `cuda`, `uvm`, `vmem` and `vmem` + `vmemd`: overhead when it fits, spill or out of memory when it does not
-- [~] 6C Safe remap points: an event-based setup where a remap (evict or prefetch) runs only when no queued kernel touches the chunk. Called explicitly (a policy calls `evict`/`prefetch`) or implicitly (the allocator acts at a harness hook). Methods surveyed and ranked; next, prototype the chosen one (top: two-phase move, copy without blocking and swap at a later hook, a write cancels it) with a fuzz test. Brief: `libvmem/torch/NEXT.md`
-- [ ] 6D Generic `rebalance` call: one call replaces hand-placed `evict`/`prefetch`. The allocator keeps a registry of blocks and their last-use events; on memory pressure, `rebalance` moves idle blocks towards a device budget through 6C, copying early and swapping on the call. The rule that picks blocks plugs in
-- [ ] 6E Workload study: a few PyTorch workloads (training, inference) and how autograd, weights, activations and optimizer state use memory, to find an automatic rebalance rule for 6D. Small changes, or stated as future avenues; one more workload to optimize later
+- [~] 6B `libvmem` as PyTorch's allocator: built and tested (libvmem/torch/alloc.cpp). Left: benchmark one script that fits in VRAM and one that does not, on every backend
+- [ ] 6Bi Allocator gives idle cached memory back before asking for a new chunk, so placement stays with the backend; then drop the host retry (alloc.cpp:create)
+- [~] 6C Safe remap points: evict or prefetch only when no queued kernel uses the chunk, whether a policy calls it or a hook does. Methods ranked; next, prototype the two-phase move (libvmem/torch/NEXT.md)
+- [ ] 6D Generic `rebalance` call: under memory pressure, move idle blocks towards a device budget through 6C; the rule plugs in
+- [ ] 6E Workload study: how a few PyTorch workloads use memory, to pick the rule for 6D
 
-## 7. Report (`report/`, top priority)
+## 7. Report (top priority)
 
-`report/report.pdf` builds; each section lists its gaps as red TODOs (writing) and red REFs (sources). Writing rules: `report/report-rules.md`.
+Gaps are red TODOs and REFs in `report/`; rules in `report/report-rules.md`.
 
-- [ ] 7A Introduction: problem, goal, path taken and contributions; a source on shared-GPU usage
-- [ ] 7B Background: `cudaMalloc` paragraph; table of which calls block, with the VMM latency plots (data from 5A); UVM vs. VMM semantics table from the docs and our observations; whether `expandable_segments` is on by default; two sentences on MPS; how an OS swaps pages
-- [ ] 7C Survey: four ideas taken from Nixie and Prism (keep the address, one manager, the tenant knows what to reclaim, move only idle memory), then the gap table
-- [ ] 7D First design: transparent tiered-memory idea, first VMM allocators, v0 primitives and the remap flaw (with a timeline figure), why not modify the driver
-- [ ] 7E `libvmem`: API, `vmemd` (with an architecture figure), results (needs 1Biv), where the gain comes from
-- [ ] 7F torch-vmem (result section): why PyTorch, extension points, design (allocator, events, harness, safe remap points, `rebalance`), workload study, 6B to 6D results
-- [ ] 7G Next steps (smart rebalance rule 6F, reclaim 6G, 5B/5C), limitations, conclusion, then the abstract last
-- [ ] 7H References: verify every REF and add it to `report/references.bib`
-- [ ] 7I Slides: Beamer talk in `report/`, built from the finished report
+- [ ] 7A Introduction
+- [ ] 7B Background: CUDA allocation, UVM vs. VMM, MPS
+- [ ] 7C Survey: ideas from Nixie and Prism, then the gap table
+- [ ] 7D First design: transparent remap and why it failed
+- [ ] 7E `libvmem` and `vmemd`, with results (needs 1Biv)
+- [ ] 7F torch-vmem: design, then 6B to 6E results
+- [ ] 7G Next steps, limitations, conclusion; abstract last
+- [ ] 7H Verify every REF and add it to references.bib
+- [ ] 7I Beamer slides from the finished report
 
 ## After the report
 
 Parked; IDs kept so other docs still resolve.
 
-- 1Biii MPS for `libvmem` clients; 1Bv non-blocking `evict`/`prefetch`; 1Bvi `vmemd` policies (quotas, fairness); 1Bvii per-block content hashing; 1Bviii v2 additions (more locations, priorities, `reserve_va`)
-- 2C whether `vmemd` can drive MPS limits on a running client
-- 3A LLM inference hints (KV cache vs. weights); 3B streaming workloads larger than VRAM
-- 4A MSched; 4B GMLake, vAttention, vTensor, Concordia; 4C page-fault cost numbers from Soham; 4D verify the remaining related-work entries; 4E tensor offload in DNN frameworks (DeepUM, vDNN, SwapAdvisor, Capuchin, ZeRO, FlexGen)
-- 5B, 5C UVM vs. VMM experiments (zero-copy break-even, move cost, overlap, `cuStreamWaitValue32` gate, thrash, host memory); 5D read the UVM driver; 5E side-by-side runs with Nixie and others; 5F Nsight Systems and Compute. Runs listed in `notes/pytorch-plan.md`
-- 6F smart rebalance rule: implement the rule from 6E in `rebalance` and measure it, with the same hints on `uvm` as the baseline; 6G multi-tenant reclaim through `vmemd`. Plan in `notes/pytorch-plan.md`
+- 1Biii MPS for `libvmem` clients; 1Bv non-blocking hints; 1Bvi `vmemd` policies; 1Bvii content hashing; 1Bviii v2 additions
+- 2C `vmemd` driving MPS limits
+- 3A LLM inference hints; 3B streaming workloads larger than VRAM
+- 4A MSched; 4B GMLake, vAttention, vTensor, Concordia; 4C page-fault cost numbers from Soham; 4D verify related work; 4E tensor offload in DNN frameworks
+- 5B, 5C UVM vs. VMM experiments (notes/pytorch-plan.md); 5D read the UVM driver; 5E side-by-side runs with Nixie and others; 5F Nsight profiling
+- 6F smart rebalance rule, with UVM and the same hints as baseline; 6G multi-tenant reclaim through `vmemd`
 
 ## Log
 

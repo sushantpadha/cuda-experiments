@@ -20,6 +20,7 @@ def install(so=SO):
     torch.cuda.memory.change_current_allocator(
         torch.cuda.memory.CUDAPluggableAllocator(so, "vmem_alloc", "vmem_free"))
     _lib = ctypes.CDLL(so)  # same handle as PyTorch's, so same allocator state
+    # expose these 4 funcs: vmem_touch (record any touch to tensor as events), vmem_evict, vmem_prefetchm, vmem_block (get info)
     _lib.vmem_touch.argtypes = [ctypes.POINTER(ctypes.c_void_p), ctypes.c_int, ctypes.c_longlong, ctypes.c_void_p]
     for f in (_lib.vmem_evict, _lib.vmem_prefetch):
         f.argtypes, f.restype = [ctypes.c_void_p], ctypes.c_int
