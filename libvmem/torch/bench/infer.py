@@ -35,6 +35,7 @@ ap.add_argument("--warmup", type=int, default=1)
 ap.add_argument("--passes", type=int, default=3)
 ap.add_argument("--vram-mib", type=int, default=0, help="0: all free VRAM")
 ap.add_argument("--dram-mib", type=int, default=0, help="0: no check beyond MemAvailable")
+ap.add_argument("--fresh", action="store_true", help="allocate each layer's output (eager PyTorch style) instead of reusing two buffers; exercises the allocator in the timed loop")
 a = ap.parse_args()
 backend = a.config.split("-")[0]
 hints = a.config.endswith("-hints")
@@ -119,6 +120,11 @@ def move(f, w):
     moves["ok" if f(w) == tv.OK else "failed"] += 1
 
 
+# --fresh: a new output tensor per layer, freed when the next layer replaces it
+def mm(a_in, w, a_out):
+    return torch.mm(a_in, w) if a.fresh else torch.mm(a_in, w, out=a_out)
+
+
 # ---- one pass: y = x @ W0^T @ W1^T ... ; activations ping-pong between x and y ----
 def run_pass():
     a_in, a_out = x, y
@@ -138,12 +144,12 @@ def run_pass():
                         slots[1 - k].copy_(ws[i + 1], non_blocking=True)
                         ready[1 - k].record()
                 main.wait_event(ready[k])
-                torch.mm(a_in, slots[k].t(), out=a_out)
+                out = mm(a_in, slots[k].t(), a_out)
                 done[k].record()
             else:
-                torch.mm(a_in, ws[i].t(), out=a_out)
+                out = mm(a_in, ws[i].t(), a_out)
         else:
-            torch.mm(a_in, ws[i].t(), out=a_out)
+            out = mm(a_in, ws[i].t(), a_out)
             if hints and i >= R:
                 tv.touch(ws[i])
             # blocking moves: evict the previous layer and prefetch the next while this one runs on the GPU
@@ -151,7 +157,7 @@ def run_pass():
                 move(tv.evict, ws[i - 1])
             if hints and i + 1 < L and i + 1 >= R:
                 move(tv.prefetch, ws[i + 1])
-        a_in, a_out = a_out, a_in
+        a_in, a_out = out, a_in
     if hints and L - 1 >= R:
         move(tv.evict, ws[L - 1])
     if hints and R < L:
