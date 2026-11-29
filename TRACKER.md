@@ -6,7 +6,7 @@ Sushant Padha (S), Koduru Tejeswar (K). Mentor: Prof. Purushottam Kulkarni. IIT 
 This file is the authoritative source for goals, subgoals, priorities and status. Other docs link here by ID.
 Status: `[ ]` pending, `[~]` in progress, `[x]` done (remove and move to Log). Goals are numbered 1, 2; subgoals 1A, 1B; sub-subgoals 1Ai, 1Aii.
 Timeline: full project about 1.5 months. No code deadline.
-Current stage (from 2026-11-16, about one week): a basic PyTorch integration (6B, 6C), the report (goal 7) with its slides (7I), and the 1Biv repeat runs the results need. Everything else is parked under "After the report".
+Current stage (from 2026-11-16, about one week): a basic PyTorch integration (6B to 6E), the report (goal 7) with its slides (7I), and the 1Biv repeat runs the results need. Everything else is parked under "After the report".
 
 ## 1. Prototype
 
@@ -16,11 +16,12 @@ Current stage (from 2026-11-16, about one week): a basic PyTorch integration (6B
 
 ## 6. PyTorch integration (torch-vmem)
 
-Plan, design choices and hypotheses H1 to H3: `notes/pytorch-plan.md`. Basic version only; the trace study (6A) is not a gate.
+Plan, design choices and hypotheses H1 to H3: `notes/pytorch-plan.md`. Basic version only. 6C to 6E build on each other in order; the smart rebalance rule itself (6F) is parked.
 
-- [ ] 6B PyTorch on `libvmem`, no hints: C ABI `.so` (`alloc`, `free`, `evict`, `prefetch`, `where`), LargePool chunk cache, one mutex, loaded with `CUDAPluggableAllocator`. Run one script on `cuda`, `uvm`, `vmem` and `vmem` + `vmemd`: overhead when it fits, spill or out of memory when it does not
-- [ ] 6C Simple blocking hints: a `TorchDispatchMode` hook evicts tensors after their last use and prefetches a few ops ahead, from the previous iteration's order, on one workload larger than VRAM. Compare with the same hints on `uvm`
-- [~] 6F Safe remap points: find moments when the allocator may evict or prefetch a chunk with no queued kernel touching it (implicit kernel events or our own stream events). Survey the methods, rank them, then prototype the chosen one with a fuzz test. Brief: `libvmem/torch/NEXT.md`
+- [~] 6B PyTorch on `libvmem`, no hints: allocator built and tested (`libvmem/torch/`: `CUDAPluggableAllocator`, capped block cache, event per block, policy harness; `make test-torch` passes on `cuda`, `uvm`, `vmem`). Left: run one script on `cuda`, `uvm`, `vmem` and `vmem` + `vmemd`: overhead when it fits, spill or out of memory when it does not
+- [~] 6C Safe remap points: an event-based setup where a remap (evict or prefetch) runs only when no queued kernel touches the chunk. Called explicitly (a policy calls `evict`/`prefetch`) or implicitly (the allocator acts at a harness hook). Methods surveyed and ranked; next, prototype the chosen one (top: two-phase move, copy without blocking and swap at a later hook, a write cancels it) with a fuzz test. Brief: `libvmem/torch/NEXT.md`
+- [ ] 6D Generic `rebalance` call: one call replaces hand-placed `evict`/`prefetch`. The allocator keeps a registry of blocks and their last-use events; on memory pressure, `rebalance` moves idle blocks towards a device budget through 6C, copying early and swapping on the call. The rule that picks blocks plugs in
+- [ ] 6E Workload study: a few PyTorch workloads (training, inference) and how autograd, weights, activations and optimizer state use memory, to find an automatic rebalance rule for 6D. Small changes, or stated as future avenues; one more workload to optimize later
 
 ## 7. Report (`report/`, top priority)
 
@@ -31,8 +32,8 @@ Plan, design choices and hypotheses H1 to H3: `notes/pytorch-plan.md`. Basic ver
 - [ ] 7C Survey: four ideas taken from Nixie and Prism (keep the address, one manager, the tenant knows what to reclaim, move only idle memory), then the gap table
 - [ ] 7D First design: transparent tiered-memory idea, first VMM allocators, v0 primitives and the remap flaw (with a timeline figure), why not modify the driver
 - [ ] 7E `libvmem`: API, `vmemd` (with an architecture figure), results (needs 1Biv), where the gain comes from
-- [ ] 7F torch-vmem (result section): why PyTorch, extension points, design (allocator, events, harness), 6B and 6C results
-- [ ] 7G Next steps (safe remap points, policies, 6D, 6E, 5B/5C), limitations, conclusion, then the abstract last
+- [ ] 7F torch-vmem (result section): why PyTorch, extension points, design (allocator, events, harness, safe remap points, `rebalance`), workload study, 6B to 6D results
+- [ ] 7G Next steps (smart rebalance rule 6F, reclaim 6G, 5B/5C), limitations, conclusion, then the abstract last
 - [ ] 7H References: verify every REF and add it to `report/references.bib`
 - [ ] 7I Slides: Beamer talk in `report/`, built from the finished report
 
@@ -45,7 +46,7 @@ Parked; IDs kept so other docs still resolve.
 - 3A LLM inference hints (KV cache vs. weights); 3B streaming workloads larger than VRAM
 - 4A MSched; 4B GMLake, vAttention, vTensor, Concordia; 4C page-fault cost numbers from Soham; 4D verify the remaining related-work entries; 4E tensor offload in DNN frameworks (DeepUM, vDNN, SwapAdvisor, Capuchin, ZeRO, FlexGen)
 - 5B, 5C UVM vs. VMM experiments (zero-copy break-even, move cost, overlap, `cuStreamWaitValue32` gate, thrash, host memory); 5D read the UVM driver; 5E side-by-side runs with Nixie and others; 5F Nsight Systems and Compute. Runs listed in `notes/pytorch-plan.md`
-- 6A op trace study; 6D async moves; 6E multi-tenant reclaim through `vmemd`. Plan in `notes/pytorch-plan.md`
+- 6F smart rebalance rule: implement the rule from 6E in `rebalance` and measure it, with the same hints on `uvm` as the baseline; 6G multi-tenant reclaim through `vmemd`. Plan in `notes/pytorch-plan.md`
 
 ## Log
 
@@ -74,3 +75,4 @@ Parked; IDs kept so other docs still resolve.
 - 2026-11-03: plan changed: UVM vs. VMM experiments (5B, 5C, now split into concrete runs), then PyTorch (goal 6, unparked). 1B on hold. PyTorch source read at `f904ab8` (2.16.0a0): `CUDAPluggableAllocator` sends every CUDA storage through two C functions; `MemPool` with `no_split` keeps the caching allocator but routes one thread only; `TorchDispatchMode` and the CUDA sanitizer give per-op read and write sets; `save_on_cpu` copies without lookahead. Plan in `notes/pytorch-plan.md`.
 - 2026-11-04: report restructured into eight sections (introduction, background, survey, first design, `libvmem`, PyTorch plan, limitations, conclusion), with red TODOs and REFs for every gap; BoxD dropped from it. Tracker cut to the report and 1Biv; other items parked.
 - 2026-11-16: final plan: a basic PyTorch integration (6B, 6C unparked) plus the report and Beamer slides (7I), in about one week. 6A, 6D, 6E, 5B and 5C stay parked as future work.
+- 2026-11-29: goal 6 reordered into a chain: safe remap points (6C), a generic `rebalance` call (6D), a workload study for its rule (6E), then the smart rule (6F, parked). The old simple hints and safe remap points merged into 6C, async moves into 6C, the trace study into 6E; reclaim renamed 6G.

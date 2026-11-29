@@ -1,6 +1,6 @@
 # PyTorch workloads and memory policies for torch-vmem (P2)
 
-2026-11-28. P2 = pick representative workloads, survey memory management and scheduling heuristics, back one basic heuristic with motivation and experiments, then implement it. Closest tracker items: 6C (blocking hints), 6A (trace study, parked).
+2026-11-28. P2 = pick representative workloads, survey memory management and scheduling heuristics, back one basic heuristic with motivation and experiments, then implement it. Closest tracker items: 6E (workload study), 6F (smart rebalance rule, parked).
 
 Tags: **[abs]** checked against abstract, venue page or secondary summary through web search, full paper not read; **[obs]** this project's earlier runs; **[arith]** arithmetic, no source needed; **[inf]** inferred, not run.
 
@@ -60,4 +60,11 @@ Tags: **[abs]** checked against abstract, venue page or secondary summary throug
 - E1 regularity: 5 iterations with the harness; fraction of ops identical (name, shapes) between iterations. Expect near 100% for fixed shapes.
 - E2 next-use gap histogram weighted by bytes: bytes idle longer than round trip = upper bound of profitable eviction.
 - E3 offline simulator on the E1 trace: capacity 3/4/5 GiB; none, FIFO, LRU, Belady-prev, Belady-prev + break-even; metrics bytes moved, estimated stall from the cost model. Picks the heuristic before any GPU run.
-- E4 real runs (6C): chosen heuristic vs. no hints vs. same hints on `uvm` vs. native; iteration time, bytes moved, peak VRAM/DRAM, 5 runs median and range.
+- E4 real runs (6F): chosen heuristic vs. no hints vs. same hints on `uvm` vs. native; iteration time, bytes moved, peak VRAM/DRAM, 5 runs median and range.
+
+## Policy ladder (from the 2026-11-17 review)
+
+- P0 no moves, device first then host: zero-copy floor (6B result). P1 make room in `before(op)`, victim by oldest `last_op`, promote on k-th touch. P2 = P1 with victim by farthest next use in `h.prev`. P3 = P2 + clean eviction (dirty flag from write sets) + host handle pool.
+- Run each on `vmem` and `uvm`. Evict only under pressure, to a device budget: "evict after last use" moves every weight out and in each iteration even when all fits.
+- Predictions **[inf]**: activations > VRAM, P0 ~ P1 ~ P2 (read once); decode weights > VRAM, P0 ~ P2, P3 ahead (clean weights); two phased models (train/eval, GAN, encoder/denoise/VAE), P1 far ahead of P0. Include one phased workload, or H2 has no favourable case.
+- If P0 matches P2 everywhere: gain comes from placement and host fallback; moves must be async or copy-free. Still a finding.

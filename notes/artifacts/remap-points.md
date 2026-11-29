@@ -1,4 +1,4 @@
-# Safe remap points for torch-vmem (6F)
+# Safe remap points for torch-vmem (6C)
 
 2026-11-28. Survey of ways the allocator learns when a chunk may be swapped (evict or prefetch) with no queued kernel touching it. Brief: `libvmem/torch/NEXT.md`.
 

@@ -2,7 +2,7 @@
 
 torch-vmem makes `libvmem` the CUDA allocator of an unmodified PyTorch program. This README tells how it was built, in three phases. Each phase solves one problem, adds one piece of code, and has one test that proves it works. Read them in order; each builds on the last.
 
-The plan, the hypotheses and the design choices are in [`notes/pytorch-plan.md`](../../notes/pytorch-plan.md). Tracker items: 6B (allocator) and 6C (hints).
+The plan, the hypotheses and the design choices are in [`notes/pytorch-plan.md`](../../notes/pytorch-plan.md). Tracker items: 6B (allocator), 6C (safe remap points), 6D (`rebalance` call), 6E (workload study).
 
 ## Why we are doing this
 
@@ -14,7 +14,7 @@ PyTorch does say. Before each op runs, PyTorch knows on the host which tensors t
 - H2: smart evict and prefetch makes it faster, including faster than UVM given the same hints.
 - H3: with several processes, `vmemd` coordinating all of them beats each acting alone.
 
-We built the machinery in three phases. None of them contains a real policy yet. That is the next step.
+We built the machinery in three phases. None of them contains a real policy yet. Next come safe remap points and a generic `rebalance` call (see Next steps).
 
 ## Setup
 
@@ -25,7 +25,7 @@ cd libvmem
 uv venv torch/.venv --python 3.12
 uv pip install --python torch/.venv/bin/python torch numpy --index-url https://download.pytorch.org/whl/cu130
 make torch          # builds bin/libtorchvmem.so from torch/alloc.cpp
-make test-torch     # 4 tests x 3 backends, about a minute
+make test-torch     # 6 tests x 3 backends, about a minute
 ```
 
 `VMEM_BACKEND=vmem|uvm|cuda` picks the backend (default `vmem`). `VMEM_DAEMON` sets the `vmemd` socket (default `/tmp/vmemd.sock`). With no broker running, `vmem` works alone in local mode.
@@ -156,11 +156,11 @@ with h:
 
 Implementation:
 
-- [ ] Write a first real policy (6C): evict a block after its last use in the iteration, and prefetch it a few ops before its next use, both read from `h.prev`.
+- [ ] Safe remap points (6C): moves that run only when no queued kernel uses the block, called by a policy or by the allocator at a hook. First choice: a two-phase move that copies without blocking and swaps at a later hook. See `NEXT.md`.
+- [ ] A generic `rebalance` call (6D) on top of 6C: on memory pressure, move idle blocks towards a device budget, with the rule that picks blocks plugged in.
 - [ ] Prefer device blocks when a new tensor takes a block from the cache.
-- [ ] Run the same policy on the `uvm` backend as the baseline (6C).
 - [ ] Measure the per-op harness cost. If it is large, touch only blocks larger than 1 MiB, or move the hook to C++.
-- [ ] Later (6D): non-blocking moves that overlap with compute.
+- [ ] Later (6F): a smart rule for `rebalance`, from the workload study (6E), and the same hints on the `uvm` backend as the baseline.
 
 Testing:
 

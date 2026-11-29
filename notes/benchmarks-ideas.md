@@ -4,7 +4,7 @@ all TBD
 
 workloads
 - batch image/video with naive kernels, dataset > VRAM (3B)
-- multi-process jobs on one GPU, compare with BoxD's 3-process setup (1Aii, 1C)
+- multi-process jobs on one GPU, compare with BoxD's 3-process setup
 - LLM inference, hints on KV cache vs weights (3A)
 - rodinia: hotspot, SRAD (regular), BFS (irregular, UVM should thrash)
 - UVM vs VMM microbench on oversubscribed working set (5B)

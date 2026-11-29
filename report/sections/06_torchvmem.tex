@@ -23,13 +23,33 @@
 
 \TODO{Describe the allocator: \libvmem backends and \vmemd reused, large tensors one chunk each, small ones in power-of-two slots, a size-keyed cache capped by \code{VMEM\_CACHE\_MIB}.}
 \TODO{Describe the CUDA event per block: reuse on another stream waits on the GPU, and destroy waits for one block only.}
-\TODO{Describe the harness: per-op read and write sets, last-use events through \code{vmem\_touch}, and policy hooks before and after each op; moves block the host.}
+\TODO{Describe the harness: per-op read and write sets, last-use events through \code{vmem\_touch}, and policy hooks before and after each op.}
 \TODO{Add a figure of one op passing through the dispatch hook, the allocator and \vmemd.}
 \TODO{Table: per-block state kept by the allocator (last-use event, last op, uses, location) next to what the harness keeps in Python (the op trace of this and the last iteration).}
+
+\subsection{Safe remap points}
+\label{sec:tv-remap}
+
+\TODO{State the problem: a remap is a host call with no stream argument, and a remap under a running kernel crashes it or loses its writes, so the allocator needs moments when no queued kernel uses the chunk.}
+\TODO{Explain that a remap can be called explicitly (a policy calls \code{evict} or \code{prefetch}) or implicitly (the allocator acts at a harness hook), and both go through the same safe point.}
+\TODO{Table: one row per method, in ranked order (two-phase move, event polling, stream memory-op gate, host-function gate, PyTorch hooks above the op level, repointing the storage, CUPTI), with the event it gives (enqueue, start or finish), whether the host blocks, whether the stream stalls, and whether it is safe for a remap.}
+\TODO{Figure (diagram): the two-phase move: the copy waits on the block's last-use event on a copy stream, reads in between hit the old copy, the swap runs at a later hook once both events are done, and a write cancels the move.}
+\TODO{Describe the chosen method and its fuzz test.}
+
+\subsection{A generic rebalance call}
+\label{sec:tv-rebalance}
+
+\TODO{Describe \code{rebalance}: the allocator keeps every block and its last-use event; under memory pressure the call moves idle blocks towards a device budget through the safe remap points; the rule that picks blocks plugs in, so no \code{evict} or \code{prefetch} is placed by hand.}
+
+\subsection{Workload study}
+\label{sec:tv-workloads}
+
+\TODO{Describe the workloads studied (training and inference) and how weights, activations, gradients and optimizer state use memory over one iteration, including whether iterations repeat the same ops.}
+\TODO{State what the study suggests for an automatic rebalance rule.}
 
 \subsection{Results}
 \label{sec:tv-results}
 
 \TODO{Describe the setup: workloads that fit and do not fit in VRAM, baselines (native allocator, native with \code{expandable\_segments}, \torchvmem on cuda, uvm, vmem, vmem with \vmemd), metrics (iteration time, peak VRAM, peak pinned DRAM), 5 runs each.}
 \TODO{Report overhead when the model fits, and spill against out of memory when it does not (tracker 6B).}
-\TODO{Report the simple blocking-hint policy against the same hints on UVM (tracker 6C), or state that it was not run.}
+\TODO{Report the fuzz test of the safe remap points and the host time of a two-phase move against a blocking one (tracker 6C), and \code{rebalance} on one workload larger than VRAM (tracker 6D), or state what was not run.}

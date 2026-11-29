@@ -1,28 +1,15 @@
 \section{Next steps}
 \label{sec:next}
 
-\subsection{Safe points for a remap}
-\label{sec:next-remap}
+\subsection{A smart rebalance rule}
+\label{sec:next-rule}
 
-\TODO{Table and figure: one row per method with the event it gives (enqueue, start or finish), whether the host blocks, whether the stream stalls, and whether it is safe for a remap; plus a diagram of the stream gate (a wait on a flag before the op, a worker remaps, then writes the flag).}
-
-\TODO{State the problem: a remap is a host call with no stream argument, so the allocator needs moments when no queued kernel uses the chunk.}
-\TODO{List the candidate methods in the order the review ranks them (event polling, host callbacks, stream memory-op gates, CUPTI, PyTorch hooks above the op level, two-phase moves).}
-
-\subsection{Eviction and prefetch policies}
-\label{sec:next-policy}
-
-\TODO{Describe the policy steps beyond 6C: eviction under pressure to a device budget, victims by next use from the previous iteration's trace, clean eviction using the schema's write sets.}
-
-\subsection{Moves that do not block}
-\label{sec:next-async}
-
-\TODO{Describe non-blocking evict and prefetch (tracker 6D) and what they need from the safe-point work above.}
+\TODO{Describe the rule the workload study points to (tracker 6F): eviction under pressure to a device budget, victims by next use from the previous iteration's trace, clean eviction using the schema's write sets; and its baseline, the same hints on UVM.}
 
 \subsection{Reclaim across tenants}
 \label{sec:next-reclaim}
 
-\TODO{Describe how \vmemd would ask a running \torchvmem process for VRAM, and the process evicts idle tensors at its next op (tracker 6E).}
+\TODO{Describe how \vmemd would ask a running \torchvmem process for VRAM, and the process evicts idle tensors at its next op (tracker 6G).}
 
 \subsection{UVM against VMM}
 \label{sec:next-uvm}

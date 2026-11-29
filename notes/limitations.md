@@ -2,11 +2,11 @@
 
 libvmem (userspace, VMM)
 - no hotness info: no access counts, no fault handler to sample; relies on app hints or nothing
-- only controls apps that use it, until the v1 hooks; BoxD covers unmodified apps
+- only controls apps that use it
 - no fault handler on VMM ranges, touching unmapped addr crashes kernel (observed, not established)
 - handle can't be mapped partially, so move unit = handle, 2 MB min (observed, not established)
 - can't beat UVM on raw bandwidth, same PCIe link; loses on unpredictable access
-- remap is copy-bound: ~13 GB/s over PCIe; host backing also costs ~89 us/MiB to create (observed, not established)
+- remap is copy-bound: ~13 GB/s over PCIe; host backing also costs ~115 us/MiB to create (observed, not established)
 
 Nixie
 - transparent, so no per-buffer hints, priorities or schedules

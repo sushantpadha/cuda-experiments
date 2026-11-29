@@ -44,7 +44,7 @@ Deliverables: a report (`report/`) and a prototype. **`TRACKER.md` is the single
 
 ## Prototype stages
 
-`TRACKER.md` goals 1 and 6 record the stages. v0 (VMM primitives and an action runner, `primitives/`) is done. 1B, `libvmem` + `vmemd` (`libvmem/`), has the `vmem` backend and the `vmemd` broker done and is on hold since 2026-11-03. Current work (from 2026-11-16, about one week): a basic PyTorch integration (6B allocator, 6C simple blocking hints), the report (goal 7) with Beamer slides (7I), and the 1Biv repeat runs; 6A, 6D, 6E, 5B and 5C are future work. Do not build ahead of the current stage. The user drives the experiment, implementation, testing, and writing steps. Do not run that loop on your own initiative.
+`TRACKER.md` goals 1 and 6 record the stages. v0 (VMM primitives and an action runner, `primitives/`) is done. 1B, `libvmem` + `vmemd` (`libvmem/`), has the `vmem` backend and the `vmemd` broker done and is on hold since 2026-11-03. Current work (from 2026-11-16, about one week): a basic PyTorch integration (6B allocator, 6C safe remap points, 6D generic `rebalance` call, 6E workload study), the report (goal 7) with Beamer slides (7I), and the 1Biv repeat runs; 6F, 6G, 5B and 5C are future work. Do not build ahead of the current stage. The user drives the experiment, implementation, testing, and writing steps. Do not run that loop on your own initiative.
 
 ## Experiments
 
@@ -101,7 +101,7 @@ primitives/    v0 (done): src/vmem.cuh (per-process vmem::Manager), src/runner/ 
                actions/*.vm (runner input), tests/testN.cu + fuzz.py (test4.cu: remap race), bin/ output
 libvmem/       allocator apps call (1B): src/libvmem.cuh (SmallPool, LargePool), src/backends/ (cuda, uvm, vmem),
                src/protocol.h + daemon/vmemd.cpp (vmemd broker), tests/ (test1.cu, test2.cu take the backend letter c u v d; workload.cuh: churn, gemm, image; daemon/ for vmemd, stress and workload tests; README.md describes, RESULTS.md measures), analysis/ (memtrace CSVs and plots: make trace-all, make plot-traces),
-               torch/ (torch-vmem, 6B/6C: alloc.cpp PyTorch allocator on the backends, torchvmem.py install + Harness/Policy,
+               torch/ (torch-vmem, 6B to 6D: alloc.cpp PyTorch allocator on the backends, torchvmem.py install + Harness/Policy,
                check.py and test_*.py, README.md; venv with torch 2.14 cu130 in torch/.venv, untracked)
 scripts/       memtrace.py (samples VRAM, DRAM and log-line counts while any command runs -> CSV), memplot.py (overlays CSVs)
 TRACKER.md     authoritative goals, subgoals, status, current stage

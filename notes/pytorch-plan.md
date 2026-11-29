@@ -14,7 +14,7 @@ guarantees, not features (must hold, not claimed as wins)
 - transparent: a tensor keeps its address through a move, model code unchanged
 - small overhead when everything fits
 
-6B tests H1 and the guarantees only. 6C tests H2, 6E tests H3
+6B tests H1 and the guarantees only. 6F tests H2, 6G tests H3
 
 ## Why PyTorch
 
@@ -41,12 +41,8 @@ guarantees, not features (must hold, not claimed as wins)
 
 - global pluggable allocator, not `MemPool`: one storage = one chunk; `vmemd` sees every byte; PyTorch cannot reuse an evicted block behind our back
 - no PyTorch fork, no rebuild. public hooks only. PyTorch source is for reading
-- `libvmem` changes, small:
-  - C ABI `.so`: `alloc`, `free`, and `evict`/`prefetch`/`where` by pointer
-  - LargePool chunk cache keyed by size. today every alloc is a `cuMemCreate` (0.2 to 0.6 ms) and every large free a `cuCtxSynchronize`. trim on `NoMemory`, then retry
-  - one mutex (the autograd thread allocates too)
-  - reuse only on the same stream, PyTorch's own rule. prototype = one compute stream
-- moves blocking first (as now), async later (6D)
+- own allocator with a C ABI (`alloc`, `free`, `evict`, `prefetch`, `where` by pointer), one mutex (the autograd thread allocates too)
+- moves blocking first (as now), safe non-blocking moves later (6C)
 
 ## Allocator versions
 
@@ -54,7 +50,7 @@ new allocator in `libvmem/torch/alloc.cpp`, reuses `src/backends/` and `vmemd` a
 - v1 (built; v2 replaced its cache): cache per (stream, size), reuse on the same stream only (stream order makes it safe, no sync). small tensors in power-of-two slots of one 2 MiB chunk. out of memory: sync once, drop cached large chunks, retry. one mutex. Python path only (`CUDAPluggableAllocator`)
 - v2 (built): CUDA events
   - free records an event on the tensor's stream; reuse on another stream waits for it (`cudaStreamWaitEvent`) or skips not-ready chunks. host never stalls on free
-  - destroy and move wait on that chunk's event, not `cuCtxSynchronize`, so later kernels keep running. needed before evict can overlap compute (6C, 6D). `vmem` backend's copy sync in `move` must change too
+  - destroy and move wait on that chunk's event, not `cuCtxSynchronize`, so later kernels keep running. needed before evict can overlap compute (6C). `vmem` backend's copy sync in `move` must change too
   - `record_stream` (cross-stream use) is ignored on the Python path: torch 2.14 `CUDAPluggableAllocator` has `set_record_stream_fn` in C++ only, unset = no-op. no C++ extension planned; single-stream scripts never call it
 - v3 (built): harness for policies. `torchvmem.Harness` (dispatch mode) gives each op's read and write addresses to a `Policy` (`before`, `after`, `on_step`) and calls `vmem_touch`, which records a last-use event per block. allocator keeps per block: last-use event, last op, uses, location. op trace stays in Python (`h.trace`, `h.prev`). no policy yet. details and next steps: `libvmem/torch/README.md`
 
@@ -67,41 +63,46 @@ one small `.cu` each in `experiments/uvm-vs-vmm/`, 5 runs, median and range. eac
 | 5Bi | kernel reads a buffer k times (k = 1..8, 64 MiB..1 GiB): VMM host chunk (zero-copy), UVM preferred CPU + accessed-by GPU, UVM faults, UVM prefetch, VMM move then read. plus cuBLAS GEMM with A on host, sweep M | when is "leave it on host" fine? break-even k. can decode run on host weights? |
 | 5Bii | move cost per size, both ways. VMM split into create, copy, unmap, map, access, release; UVM `cudaMemPrefetchAsync` to GPU and to CPU. host time vs. GPU time. both directions at once | what a hint costs, how much of it blocks the host |
 | 5Biii | same moves while an unrelated kernel runs | can moves hide behind compute; kernel slowdown; the ~2 ms set-access stalls |
-| 5Biv | `cuStreamWaitValue32` gate: device attribute, host write to kernel start latency, kernel queued behind the gate while its chunk is swapped (fuzz, like `primitives` test 4) | can an async remap be ordered at all (1Bv, 6D) |
+| 5Biv | `cuStreamWaitValue32` gate: device attribute, host write to kernel start latency, kernel queued behind the gate while its chunk is swapped (fuzz, like `primitives` test 4) | can an async remap be ordered at all (1Bv, 6C) |
 | 5Ci | working set 0.5x..2x VRAM: sequential, repeated, random 4 KiB, sparse. UVM plain, UVM advise + prefetch, VMM device first then host, no moves. nsys for bytes migrated | where UVM wins (sparse, unpredictable) and loses (thrash) |
 | 5Cii | UVM host memory kept behind GPU pages (CPU-written, prefetched, `MemAvailable`); does prefetch to CPU free VRAM at once (`cudaMemGetInfo`); first-touch cost | host memory accounting, `vmemd` vs. UVM |
 
-output: one "UVM vs. VMM semantics" table (who decides, unit, faults, ordering, move cost, host memory, multi-process, MPS, graphs) for 7F
+output: one "UVM vs. VMM semantics" table (who decides, unit, faults, ordering, move cost, host memory, multi-process, MPS, graphs) for 7B
 
 ## PyTorch steps (6)
 
 one change per step, measured against the baselines on the same script before the next
 
-**6A trace study, no allocator change.** gate: op level worth it?
+**6B PyTorch on `libvmem`, no hints.** allocator built (v1 to v3 above), benchmarks left. gate: overhead small when it fits (my guess at a bar: 5%)
+- backends `cuda`, `uvm`, `vmem`, `vmem` + `vmemd`, same PyTorch script
+- fits: time, peak VRAM, waste from 2 MiB rounding vs. native caching allocator
+- doesn't fit: native OOMs, `vmem` spills to host (zero-copy), `uvm` faults. first real result
+
+**6C safe remap points.** a remap runs only when no queued kernel uses the chunk. called explicitly (a policy calls `evict`/`prefetch`) or implicitly (the allocator acts at a harness hook)
+- ranked: two-phase move first. copy stream waits the block's last-use event, then copies; reads meanwhile hit the old copy; swap at a later hook once copy and last use are done; a write cancels
+- fallbacks: event-polling thread, `cuStreamWaitValue32` gate (5Biv), host-function gate
+- prototype with a fuzz test like `primitives` test 4
+
+**6D generic `rebalance` call.** one call instead of hand-placed `evict`/`prefetch`
+- allocator already keeps every block and its last-use event
+- on memory pressure, move idle blocks towards a device budget through 6C. copy early, swap on the call
+- the rule that picks blocks plugs in (6E finds one, 6F builds it)
+
+**6E workload study, no allocator change.** gate: op level worth it?
 - dispatch mode logs per op: name, storages read and written (pointer, bytes). kernel times from a separate `torch.profiler` run
 - 3 workloads that fit the 6 GB laptop, traced on the GPU: GPT-2-small-sized training (`nn.TransformerEncoderLayer` stack, no download), ResNet-50 training, decode on a synthetic fp16 transformer (fewer layers for the trace; pattern repeats per layer)
 - out: footprint over time; share of bytes in storages >= 2 MiB (movable); per-storage idle gap vs. move time (2 x size / 13 GB/s); same op order every iteration?; hook cost per op
 - stop if most bytes are small or gaps shorter than moves: then module level only
+- out: a rule for `rebalance` (6D)
 
-**6B PyTorch on `libvmem`, no hints.** gate: overhead small when it fits (my guess at a bar: 5%)
-- shim, cache, mutex. backends `cuda`, `uvm`, `vmem`, `vmem` + `vmemd`, same PyTorch script
-- fits: time, peak VRAM, waste from 2 MiB rounding vs. native caching allocator
-- doesn't fit: native OOMs, `vmem` spills to host (zero-copy), `uvm` faults. first real result
-
-**6C semantic hints, blocking.** gate: does VMM beat UVM given the same hints?
-- policy from the 6A trace (iterations repeat): after an op, evict storages whose next use is far; at op i, prefetch storages op i+d needs. Belady over last iteration. activations keyed by (op index, output index)
-- wait on the chunk's last-use event, not `cuCtxSynchronize`: add no-sync `evict`/`prefetch` to the C ABI
+**6F smart rebalance rule (parked).** gate: does VMM beat UVM given the same hints?
+- rule from the 6E study, run through `rebalance` (iterations repeat): after an op, evict storages whose next use is far; at op i, prefetch storages op i+d needs. Belady over last iteration. activations keyed by (op index, output index)
 - training activations > VRAM: vs. `save_on_cpu`, vs. activation checkpointing
 - inference weights > VRAM: vs. hand-written `.to()` layer-window prefetch on a side stream
 - same hooks on `uvm` with `cudaMemPrefetchAsync` on the compute stream (non-blocking, fair). the key baseline
-- if UVM + hints matches VMM, single-tenant speed is not the contribution: say so, go to 6E
+- if UVM + hints matches VMM, single-tenant speed is not the contribution: say so, go to 6G
 
-**6D async moves (with 1Bv).** needs 5Biv
-- evict: background thread waits the last-use event, copies on a copy stream, then swaps. an op on that tensor meanwhile cancels it (write) or waits (swap window)
-- prefetch: queue ops behind a `cuStreamWaitValue32` flag; host thread sets it after the swap. no gate support: block only dispatch of ops on that tensor
-- until the swap, kernels read the host copy (slow, correct). swap only with no queued user
-
-**6E multi-tenant reclaim through `vmemd`**
+**6G multi-tenant reclaim through `vmemd`**
 - new message, broker to tenant: `Reclaim(bytes)`. tenant answers at its next op (dispatch hook = safe point), evicts idle chunks (last use done, next use far)
 - breaks broker rule K4 (never makes a tenant evict): rewrite it
 - scenario: inference tenant idle with bursts + training tenant that wants more VRAM, two processes; MPS later (1Biii)
@@ -111,26 +112,14 @@ one change per step, measured against the baselines on the same script before th
 
 iteration time or tokens/s; peak VRAM, peak pinned DRAM, swap; bytes moved each way; host time blocked in moves; hook cost per op; GPU idle time (nsys). 5 runs, median and range
 
-## Code budget (guess)
-
-| Part | Where | Lines |
-|---|---|---|
-| 5B, 5C experiments | `experiments/uvm-vs-vmm/` | ~600 CUDA |
-| tracer + analysis | `libvmem/torch/` | ~250 Python |
-| C shim, cache, mutex | `libvmem/torch/`, `src/libvmem.cuh` | ~150 C++ |
-| policy hooks | `libvmem/torch/` | ~250 Python |
-| `Reclaim` | `daemon/`, `src/backends/vmem.h` | ~100 C++ |
-
-nothing in PyTorch itself
-
 ## Risks
 
 - Python hook costs tens of µs per op; small-kernel models drown in it. fix: C++ `RecordFunction`, or hook only ops that touch movable storages
 - 2 MiB rounding per large tensor; activations churn, so the cache must work
 - eager only. `torch.compile`, CUDA graph and NCCL memory stays put
-- blocking moves: host waits last use, GPU queue drains, bubbles. 6C measures it, 6D fixes it
+- blocking moves: host waits last use, GPU queue drains, bubbles. 6C fixes it
 - pinned host memory cannot swap; `vmemd` host limit already caps it
-- UVM + hints may simply win single-tenant (6C gate)
+- UVM + hints may simply win single-tenant (6F gate)
 
 ## Read before claiming anything (4E, unverified)
 
