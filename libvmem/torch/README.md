@@ -28,7 +28,7 @@ make torch          # builds bin/libtorchvmem.so from torch/alloc.cpp
 make test-torch     # 6 tests x 3 backends (tests/), about a minute
 ```
 
-`VMEM_BACKEND=vmem|uvm|cuda` picks the backend (default `vmem`). `VMEM_DAEMON` sets the `vmemd` socket (default `/tmp/vmemd.sock`). With no broker running, `vmem` works alone in local mode.
+`VMEM_BACKEND=vmem|uvm|cuda` picks the backend (default `vmem`). `VMEM_DAEMON` sets the `vmemd` socket (default `/tmp/vmemd.sock`). With no broker running, `vmem` works alone in local mode. `VMEM_HOST_POOL_MIB` (default 0, off) lets the `vmem` backend keep that much released pinned host memory for reuse, so an evict does not pin new memory each time.
 
 ## Phase 1: PyTorch runs on libvmem
 
@@ -122,6 +122,7 @@ We checked that the wait tests fail when the allocator is broken on purpose: wit
 | `alloc.cpp` | 1-3 | The allocator, built into `bin/libtorchvmem.so` |
 | `torchvmem.py` | 1, 3 | `install()`, `touch`, `evict`, `prefetch`, `block`, `info`, `trim` |
 | `tests/` | 1-3 | One script per behaviour; table in `tests/README.md` |
+| `bench/` | 1-3 | Inference on a model bigger than VRAM, the quiet-machine run scripts and results; see `bench/README.md` |
 
 ### Backends
 
@@ -160,7 +161,9 @@ Testing:
 
 Benchmarking (6B):
 
-- [ ] Pick one training script that fits in VRAM and one that does not.
+- [x] A model that does not fit: inference on an 8 GiB model (`bench/`). With hints and a host pool, `vmem` is 1.3% behind PyTorch's own offload and ties `uvm` at 40% less DRAM.
+- [ ] A script that fits in VRAM, to measure overhead.
+- [ ] Sweep the token count to cover the copy-bound side, and start the first prefetch of a pass early in `bench/infer.py`.
 - [ ] Run every case that spills under `vmemd` with a DRAM limit (`dram_limit_mib` in `daemon/vmemd.toml`); local mode has no host cap.
 - [ ] Set `VMEM_CACHE_MIB` per run and record it: a small cap returns memory sooner but recreates chunks every iteration.
 - [ ] Compare native PyTorch, native with `PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True`, and torch-vmem on `cuda`, `uvm`, `vmem`, and `vmem` with `vmemd`.

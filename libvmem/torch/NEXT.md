@@ -49,14 +49,16 @@ The `cuda.h` comments of CUDA 13.0 state the facts behind rows 3 and 4:
 - `alloc.cpp`, three phases (see `README.md`): caching allocator, CUDA event per block for cross-stream reuse, and per-block last-use events from `tv.touch` (`vmem_touch`). The allocator already keeps every block, which is the registry `rebalance` needs.
 - Moves block. `evict` and `prefetch` wait on the host for the block's last-use event (`cudaEventSynchronize`), copy on the backend's private non-blocking stream, wait for it, and swap. The GPU keeps running other queued work, but the Python thread stops.
 - `tv.touch` runs on the host when the script calls it, so it marks enqueue time, not kernel start or finish.
-- `make test-torch` runs 6 tests (`tests/`) on `cuda`, `uvm` and `vmem`. All pass. PyTorch does not check the allocator's result for null, so `vmem_alloc` throws `c10::OutOfMemoryError` (the `.so` links `libc10` from the venv). The `vmemd` runs and the 6B benchmarks are not done.
+- The `vmem` backend can keep freed pinned host handles in a pool (`VMEM_HOST_POOL_MIB`, default 0), so an evict skips pinning.
+- `bench/` holds the 6B benchmark bigger than VRAM, its run scripts and results (`bench/README.md`). The one that fits in VRAM is not done.
+- `make test-torch` runs 6 tests (`tests/`) on `cuda`, `uvm` and `vmem`. All pass. PyTorch does not check the allocator's result for null, so `vmem_alloc` throws `c10::OutOfMemoryError` (the `.so` links `libc10` from the venv). The `vmemd` runs are not done.
 
 ## Facts and numbers to reuse
 
 These are this project's preliminary observations from one laptop, not established facts.
 
 - Evicting 1 GiB costs about 210 ms by arithmetic on per-call timings. About 120 ms of that is pinning new host memory (`cuMemCreate` on host, about 115 us/MiB), and about 80 ms is the copy. Prefetching costs about 104 ms. Neither has been timed end to end.
-- So a round trip pays only if kernels read the block about 4 times while it sits on device. Reusing host handles instead of releasing them would roughly halve that.
+- So a round trip pays only if kernels read the block about 4 times while it sits on device. With the host pool, `vmem` with hints went from 2.201 to 1.981 s per pass in `bench/`, level with `uvm` with hints.
 - An op can queue a kernel and then allocate a temporary in the same op, before any touch records an event. Never remap inside `vmem_alloc` without excluding the current op's inputs and the blocks allocated since `before(op)`.
 - In 5A we saw occasional 2 ms stalls in `cuMemSetAccess` and `cuMemUnmap` after a large device free.
 
