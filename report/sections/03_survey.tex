@@ -1,22 +1,82 @@
 \section{Survey}
 \label{sec:survey}
 
-\TODO{Introduce the surveyed systems in one paragraph (Nixie, Prism, and UVM-based offload), then give the ideas we took from them, one subsection each.}
-\TODO{End the section with a table: rows are Nixie, Prism, plain UVM, tuned UVM; columns are time sharing, space sharing, general workloads, userspace, per-buffer control.}
-\REF{Nixie paper (arXiv 2601.11743, OSDI 2026)}
-\REF{Prism paper (OSDI 2026, arXiv 2505.04021)}
+\TODO{Add Screenshots of nixie and prism Architectures.}
+We survey two systems that share GPU memory between processes, and the Unified Memory (UVM) mechanisms of CUDA.
+
+\paragraph{Nixie.}
+Nixie targets consumer machines, where the working set of each model nearly fills the VRAM, so two active applications do not fit together \citep{xu2026nixie}.
+\Cref{fig:survey-nixie} shows its design.
+Each application loads a shim, which intercepts its CUDA runtime calls and holds a flag that says whether the application may run.
+A central daemon keeps a queue of requests, decides which application runs and plans the memory moves.
+Only one application runs kernels at a time.
+At a switch, the daemon pauses the running application until its kernels finish.
+The memory of the incoming application is staged through shared pinned host memory, and each shim moves its own blocks in and out of the VRAM.
+Once its data is back, the incoming application only checks the flag at each launch.
+Nixie therefore shares the GPU in time only, and it needs no hints from the application.
+
+% Screenshot: Nixie, Figure 2 (architecture overview), arXiv 2601.11743
+% \begin{figure}[t]
+% \centering
+% \includegraphics[width=0.9\linewidth]{figures/nixie-architecture.png}
+% \caption{Architecture of Nixie, with the shim in each application, the daemon with its scheduler queue, the GPU memory and the shared pinned host memory. Reproduced from Figure 2 of \citet{xu2026nixie}.}
+% \label{fig:survey-nixie}
+% \end{figure}
+
+\paragraph{Prism.}
+Prism targets the serving of many LLMs on shared GPUs, where most models are idle most of the time and traffic comes in bursts \citep{yu2026prism}.
+Fixed partitions leave the memory of idle models unused, and swapping whole models in and out causes long delays when requests interleave.
+\Cref{fig:survey-prism} shows the system.
+A frontend routes each request to its model, and a global scheduler decides where models run and evicts idle models to host memory.
+Two policies guide it: load-aware placement of models on GPUs, and slack-aware ordering of requests on each GPU.
+On every GPU, the memory library kvcached manages the memory of the model engines.
+Each engine reserves a large range of virtual addresses, and kvcached maps physical pages into it on demand for the weights and the KV cache.
+It also enforces a memory limit for each model, and the limits of the other models shrink when a model is reactivated.
+Prism shares memory in time and in space, but it works inside LLM serving engines.
+
+% Screenshot: Prism, Figure 3 (system architecture and design overview), arXiv 2505.04021
+% \begin{figure}[t]
+% \centering
+% \includegraphics[width=0.9\linewidth]{figures/prism-overview.png}
+% \caption{Architecture of Prism, with the frontend, the global scheduler, the GPU groups, kvcached and the eviction of idle models to host memory. Reproduced from Figure 3 of \citet{yu2026prism}.}
+% \label{fig:survey-prism}
+% \end{figure}
+
+\paragraph{UVM.}
+UVM gives one pointer that is valid on the host and on the device, and the driver migrates pages on demand.
+The driver decides which pages stay in VRAM for the whole device, not for each process.
+Nixie reports that this thrashes when several applications are active, and that a fault first evicts a page from the GPU and only then fetches the needed one, which leaves half of the PCIe bandwidth unused \citep{xu2026nixie}.
+An application can steer the driver with \code{cudaMemAdvise} and \code{cudaMemPrefetchAsync} \citep{cuda_programming_guide}, but the driver still decides the final placement.
+
+% We survey two systems that share GPU memory between processes, and the Unified Memory (UVM) mechanisms of CUDA.
+
+% \paragraph{Nixie. } Nixie targets consumer machines, where the working set of each model nearly fills the VRAM, so two active applications do not fit together \citep{xu2026nixie}. A shim loaded with \code{LD\_PRELOAD} intercepts the CUDA runtime calls of each application, and a central daemon decides which application runs. Only one application runs kernels at a time. At a switch, the daemon pauses the running application, moves its memory to host memory and brings the memory of the next application back. Nixie therefore shares the GPU in time only, and it needs no hints from the application.
+
+% \paragraph{Prism. } Prism targets the serving of many LLMs on shared GPUs, where most models are idle most of the time and traffic comes in bursts \citep{yu2026prism}. Fixed partitions leave the memory of idle models unused, and swapping whole models in and out causes long delays when requests interleave. Prism's memory library, kvcached, reserves virtual addresses for each serving engine, maps physical pages on demand and enforces a memory limit for each model. A global scheduler decides which models stay on a GPU. Prism shares memory in time and in space, but it works inside LLM serving engines.
+
+% \paragraph{UVM. } UVM gives one pointer that is valid on the host and on the device, and the driver migrates pages on demand. The driver decides which pages stay in VRAM for the whole device, not for each process, and Nixie reports that this thrashes when several applications are active \citep{xu2026nixie}. An application can steer the driver with \code{cudaMemAdvise} and \code{cudaMemPrefetchAsync} \citep{cuda_programming_guide}, but the driver still decides the final placement.
+
+We took four ideas from these systems. Each subsection below states one idea, where it appears and where we use it.
+\Cref{tab:survey-gap} compares the systems at the end of the section.
 
 \subsection{Keep the address, change the backing}
 \label{sec:survey-va}
 
 \TODO{Figure (diagram): one virtual range whose physical backing moves from VRAM to host while the pointer stays the same.}
 
-\TODO{Idea: reserve a virtual range once and swap the physical memory behind it, so pointers stay valid while memory moves. Seen in Nixie and Prism (both on VMM). Applied: every \libvmem and \torchvmem chunk moves under a fixed address.}
+Both systems reserve a range of GPU virtual addresses and decide later which physical memory backs it.
+Nixie reserves addresses through the CUDA VMM API and maps them to different physical allocations before and after a migration, so the pointers of the application stay valid \citep{xu2026nixie}.
+In Prism, each engine reserves a large virtual range, and kvcached maps physical pages into it on demand in 2~MB units through the VMM API \citep{yu2026prism}.
+Nixie uses the idea to move memory between tiers, and Prism uses it to grow and shrink the memory of a model.
+We apply it to every chunk in \libvmem and \torchvmem: a chunk keeps its address while its backing moves between VRAM and pinned host memory.
 
 \subsection{One manager sees every tenant}
 \label{sec:survey-manager}
 
-\TODO{Idea: a central manager that sees all tenants decides who gets memory. Seen in Nixie (daemon) and Prism (kvcached plus scheduler). Applied: \vmemd.}
+The Nixie daemon holds the metadata of all chunks, runs the scheduler and plans each migration \citep{xu2026nixie}.
+In Prism, a global scheduler decides which models run on which GPU and which models to evict, and kvcached enforces the memory limits that the scheduler sets \citep{yu2026prism}.
+A manager with this view can trade memory between tenants, which no single process can do.
+We apply the idea in \vmemd, which counts the VRAM and host memory of every tenant and decides where each new chunk goes.
 
 \subsection{The tenant knows what is cheap to reclaim}
 \label{sec:survey-balloon}
@@ -29,4 +89,35 @@
 \subsection{Move memory only when it is idle}
 \label{sec:survey-idle}
 
-\TODO{Idea: move memory only at points where nothing uses it. Seen in Nixie (whole app swapped while idle) and Prism (KV pages freed after requests end). Applied: memory in use never moves; \torchvmem moves a block after its last-use event.}
+Nixie moves the memory of an application only after the application has stopped.
+Before a switch, the shim blocks new kernel launches and waits for the outstanding kernels to finish, and only then do the migrations start \citep{xu2026nixie}.
+Prism frees memory only after the requests that use it have finished \citep{yu2026prism}.
+Moving memory under a running kernel is unsafe.
+In our experiments, remapping a buffer while a kernel read it crashed the kernel or lost its writes (\cref{sec:tr-flaw}).
+In \libvmem, memory in use never moves, and a hint takes effect after a synchronization.
+
+\TODO{Check this line and table.}
+In \torchvmem, a block moves after its last-use event.
+
+\TODO{End the section with a table: rows are Nixie, Prism, plain UVM, tuned UVM; columns are time sharing, space sharing, general workloads, userspace, per-buffer control.}
+
+\begin{table}[h]
+\centering
+\small
+\setlength{\tabcolsep}{4pt}
+\caption{Systems for sharing GPU memory between processes. ``Driver'' means that the driver decides at page granularity, so neither the tenants nor a manager control how memory is shared.}
+\label{tab:survey-gap}
+
+\begin{tabular}{lccccc}
+\toprule
+System & Time sharing & Space sharing & General workloads & Userspace & Per-buffer control \\
+\midrule
+Nixie \citep{xu2026nixie} & Yes & No & Yes & Yes & No \\
+Prism \citep{yu2026prism} & Yes & Yes & No & Yes & Per model \\
+Plain UVM & Driver & Driver & Yes & Yes & No \\
+Tuned UVM & Driver & Driver & Yes & Yes & Yes \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% Only the UVM rows give per-buffer control for general workloads, and there the driver, not a manager, decides how memory is shared between processes.

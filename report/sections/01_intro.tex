@@ -4,22 +4,38 @@
 \subsection{Problem}
 \label{sec:intro-problem}
 
-\TODO{Describe the setting: several CUDA processes share one GPU with a fixed amount of VRAM.}
-\TODO{Explain what goes wrong today: \code{cudaMalloc} runs out of memory, and UVM eviction is device-wide and thrashes.}
 \REF{a paper or trace showing GPUs in shared clusters are underused or oversubscribed}
+
+A GPU is a shared resource on the device, many processes might need it simultaneously, this causes a natural question of enabling multi-process sharing. We are perticularly intrested in memory sharing. Ofcourse when the total working set of all process fits in the VRAM, everything works good, but in the other case programs behave differently on memory shortage.
+
+Programs that use the \code{cudaMalloc} call directly to get memory fail when the available VRAM is smaller than required., which is an undesirable behaviour as it burdens the programmer to handle memory.
+
+Programs that use \code{cudaMallocManaged} removes the burden of memory placement to the driver and work via a pagefault mechanism migrating pages on demand. \TODO{Explain what goes wrong today: UVM eviction is device-wide and thrashes.}
+
+A change to the GPU driver can fix this, as gpu\_ext shows with driver hooks for memory placement \citep{zheng2025gpuext}. But a driver patch targets one driver version, needs a port and new testing for every release, and must be installed on every machine with administrator rights.
+
 
 \subsection{Goal}
 \label{sec:intro-goal}
 
 \TODO{Figure (diagram): several processes on one GPU, each chunk in VRAM or in pinned host DRAM, kernels reading host chunks over PCIe.}
 
-\TODO{State the goal: treat VRAM and host DRAM as one tiered memory, shared across processes in time and space, from userspace only.}
+Our goal is to expose VRAM and host DRAM as one tiered memory that several processes share. Processes share it in time, by taking turns, and in space, by running at once. We want processes whose data does not fit in VRAM to slow down and keep running, instead of failing. And finally want all these to be purely in userspace changes rather than driver changes.
 
-\subsection{Path taken and contributions}
+The CUDA Virtual Memory Management (VMM) API shows a promising way to achieve this. The API allows a program to reserve a range of addresses and then attach/detatch physical memory to it later, all from userspace. The physical memory can come from VRAM or from pinned host memory, and it can be swapped while the virtual address stays the same. A chunk on the host stays mapped, so kernels read it over PCIe. A chunk in the wrong tier therefore costs speed but gives correct results.
+
+\subsection{Path taken}
 \label{sec:intro-path}
 
 \TODO{Figure (diagram): the path as three boxes (transparent remap, \libvmem with \vmemd, \torchvmem), each with what it taught us and why we moved on.}
 
-\TODO{Summarize the three stages in three sentences: transparent remap, then the \libvmem library, then \torchvmem in PyTorch.}
+We reached the current design in three stages.
+
+\begin{itemize}
+  \item We first planned a transparent system in the style of Nixie, with space sharing added. It intercepts allocations and remaps chunks between VRAM and host memory (\cref{sec:transparent}). After designing our first primitives, we realised that a remap under a running kernel crashes the kernel or loses its writes, and userspace cannot tell when a kernel has stopped using a chunk. We dropped transparent remapping.
+  \item \libvmem is an allocator that applications call directly (\cref{sec:libvmem}). A daemon, \vmemd, places each new chunk in VRAM or in pinned host memory. Memory in use never moves. Only explicit \code{evict} and \code{prefetch} hints move it.
+  \item CUDA does not say which memory a kernel touches, but PyTorch names the tensors of each operation on the host before it queues the kernels. \torchvmem makes \libvmem the CUDA allocator of an unmodified PyTorch program and uses these names to find idle tensors (\cref{sec:torchvmem}).
+\end{itemize}
+
+
 \TODO{List the contributions once the results are settled.}
-\TODO{Add a one-paragraph road map of the sections.}

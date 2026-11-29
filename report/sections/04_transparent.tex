@@ -4,24 +4,49 @@
 \subsection{Idea}
 \label{sec:tr-idea}
 
-\TODO{Describe the idea: Nixie extended with Prism-style space sharing, without Prism's knowledge of the workload.}
 \TODO{Explain the mechanism: intercept allocations with \code{LD\_PRELOAD}, back each chunk by VRAM or pinned host memory, remap between them.}
-\TODO{Say in one sentence that we would run tenants under MPS so their kernels overlap.}
 
-\subsection{First VMM allocators}
-\label{sec:tr-allocators}
+Our first design combined two ideas from the survey.
+Nixie moves the memory of unmodified applications between VRAM and host memory, but it shares the GPU in time only \citep{xu2026nixie}. The primary idea was why give a single process the entire VRAM, can't we share partial memory on VRAM and partial memory on host. The idea being the manager does the remap, but leave the scheduling to the driver rather than scheduling the entire process at once.
 
-\TODO{Describe the growable vector on VMM: reserve a large range, map chunks at its end, no copy on growth.}
-\TODO{Describe the shared remap allocator: one owner process exports handles, other processes import them.}
+Before we proceed to build the entire structure, we started with few synthetic tests that showed why this design doesn't work.
 
 \subsection{Primitives and the remap flaw}
 \label{sec:tr-flaw}
 
-\TODO{Describe the v0 primitives: alloc, map, unmap, remap, free, and the action runner with its fuzz test.}
-\TODO{Report the remap race test: remapping under a running kernel crashed it or lost its writes.}
-\TODO{Explain the flaw: a remap is not atomic, and nothing tells us when a process stops writing a chunk.}
-\TODO{Contrast with the OS (\cref{sec:bg-os}): VMM ranges have no fault handler and no accessed or dirty bits.}
+
+\subsubsection{Primitives}
+\TODO{Need to check:: Describe the v0 primitives: alloc, map, unmap, remap, free, and the action runner with its fuzz test.}
+
+\TODO {Maybe a simple table? explaining the backing API calls, and what they do is better}
+
+The v0 primitives are a per-process C++ wrapper around the driver VMM calls.
+They reserve a range, create a chunk on the device or in pinned host memory, map, unmap, remap, release and free.
+Every call blocks and checks its errors.
+A remap moves a mapped chunk to the other location under the same virtual address and moves the data.
+\TODO {Remap Pseudo-Code}
+
+
+\subsubsection{Priliminary Testing}
+\TODO{Diagram. Show multiple processes each interpreting a sequence of primitive call.}
+
+We started off with a testing framework, to check if the design works in practice. We created sequences of the primitives, actions, each of the sequence was interpreted and the primitive calls were made by an interpreter cuda program, action runner.
+
+\TODO{Re-write the next paragraph with exact results of the tests.}
+An action runner executes scripts of these calls and logs each line. A fuzz test generates random scripts and predicts with a model of the wrapper's rules which lines must fail.
+
+\subsubsection{Remap Race}
+\TODO{Describe How exaclty crash was replicated/observed}
+
+After analysis, we found the exact reason why the kernel crashes. The \code{remap} call is not \textit{atomic}.
+
+As seen in the Pseudo-code, \code{remap} performs multiple operations and for a brief moment of time between \code{unmap} and \code{map}, the \textit{the virtual address is not backed by any memory}. A kernel that touches the range in that window faults, also a kernel that writes after the copy and before the swap loses those writes.
+
 \TODO{Add a timeline figure: kernel running, unmap, copy, map, and the window where the kernel faults.}
+
+A typical solution to the above problem is a \textbf{Page-fault handler}, when an access to an unmapped page occurs the fault causes the kernel to wait for the handler.
+In our experiments, a kernel that touched an unmapped address crashed the context instead of faulting into a handler.
+We also found no hardware access bits for VMM memory.
 
 \subsection{Why not modify the driver}
 \label{sec:tr-driver}
