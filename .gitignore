@@ -97,3 +97,16 @@ HANDOFF.md
 
 # runner and fuzz output
 primitives/logs/
+
+# -------------------------
+# Internal working files (kept locally, not published)
+# -------------------------
+CLAUDE.md
+TRACKER.md
+IDEA.md
+notes/artifacts/
+report/slides.md
+report/report-rules.md
+libvmem/torch/NEXT.md
+experiments/dbg/
+libvmem/torch/bench/results/try/
