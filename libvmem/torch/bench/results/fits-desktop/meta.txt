@@ -1,0 +1,15 @@
+date Mon Nov 30 03:50:48 2026
+git 74a3d8f
+args {'tag': 'fits-desktop', 'configs': 'torch,vmem-0,uvm', 'rounds': 4, 'cool': 50, 'vram_mib': 0, 'dram_mib': 0, 'mhz': 0, 'cpus': '2-7', 'timeout': 1800, 'extra': ['--model-mib', '4096', '--fresh']}
+env {}
+
+persistence_mode, pstate, clocks.current.sm [MHz], clocks.current.memory [MHz], temperature.gpu, power.draw [W], pcie.link.gen.current, pcie.link.width.current, clocks_event_reasons.active
+Disabled, P0, 2355 MHz, 8001 MHz, 46, 17.70 W, 4, 8, 0x0000000000000001
+MemTotal:       15630120 kB
+MemAvailable:    5739624 kB
+SwapTotal:       8388604 kB
+SwapFree:        6883500 kB
+governor performance, AC 1
+desktop active, nvidia-powerd active
+saved state: none
+GPU processes:

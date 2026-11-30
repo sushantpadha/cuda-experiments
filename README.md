@@ -35,7 +35,7 @@ Current work is a basic PyTorch integration (tracker 6B to 6E), the report and i
 | VMM call latency | done, compared with `cudaMalloc` and `cudaMallocManaged` | [`experiments/vmm-latency/`](experiments/vmm-latency/) |
 | Compute sharing, eviction signals | done | [`notes/compute-sharing.md`](notes/compute-sharing.md), [`notes/eviction-signals.md`](notes/eviction-signals.md), [`experiments/lookups/`](experiments/lookups/) |
 | Related work | Nixie, Prism read; MSched next | [`notes/nixie.md`](notes/nixie.md), [`notes/prism.md`](notes/prism.md) |
-| Report | current work (7A to 7I): eight sections laid out, UVM vs. VMM text drafted, every gap marked as a red TODO or REF; Beamer slides to follow | [`report/`](report/) |
+| Report | current work (7A to 7I): eight sections laid out, UVM vs. VMM text drafted, every gap marked as a red TODO or REF; Tejeswar's latest report work (2026-11-30): text added to sections 1, 3 and 4 (`88cc9b8`) and the PDF rebuilt (`b5ada12`); Beamer slides to follow | [`report/`](report/) |
 
 Full goals and status: [`TRACKER.md`](TRACKER.md).
 

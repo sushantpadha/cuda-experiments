@@ -1,0 +1,14 @@
+date Mon Nov 30 00:47:59 2026
+git 0ef483e
+args {'tag': 'final', 'configs': 'torch,vmem,vmem-hints,uvm,uvm-hints', 'rounds': 4, 'cool': 50, 'vram_mib': 0, 'dram_mib': 0, 'mhz': 1800, 'cpus': '2-7', 'timeout': 1800, 'extra': []}
+
+persistence_mode, pstate, clocks.current.sm [MHz], clocks.current.memory [MHz], temperature.gpu, power.draw [W], pcie.link.gen.current, pcie.link.width.current, clocks_event_reasons.active
+Enabled, P5, 1800 MHz, 810 MHz, 44, 9.52 W, 2, 8, 0x0000000000000001
+MemTotal:       15630120 kB
+MemAvailable:   13441484 kB
+SwapTotal:             0 kB
+SwapFree:              0 kB
+governor performance, AC 1
+desktop inactive, nvidia-powerd inactive
+saved state: /home/dietcoke/.cache/libvmem-bench-state (run down to restore)
+GPU processes:

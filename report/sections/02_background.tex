@@ -16,14 +16,14 @@ CUDA offers three ways to get GPU memory. \Cref{fig:bg-models} shows what each o
   hd/.style={font=\footnotesize\bfseries, anchor=south},
   arr/.style={-{Stealth[length=1.6mm]}}]
 \foreach \n/\y in {application/0, CUDA library/-0.8, kernel driver/-1.6, GPU/-2.4, PCIe link/-3.2, host DRAM/-4.0} {
-  \fill[gray!8] (-0.1,\y+0.36) rectangle (13.9,\y-0.36);
+  \fill[gray!8] (-0.1,\y+0.36) rectangle (13.8,\y-0.36);
   \node[lane] at (-0.2,\y) {\n};
 }
-\draw[dashed, gray] (-1.9,-1.2) -- (15.0,-1.2);
-\node[font=\tiny, gray, above left, inner sep=1pt] at (15.0,-1.2) {userspace};
-\node[font=\tiny, gray, below left, inner sep=1pt] at (15.0,-1.2) {kernel};
-\draw[dashed, gray] (-1.9,-2.0) -- (15.0,-2.0);
-\node[font=\tiny, gray, below left, inner sep=1pt] at (15.0,-2.0) {device};
+\draw[dashed, gray] (-1.9,-1.2) -- (14.6,-1.2);
+\node[font=\tiny, gray, above left, inner sep=1pt] at (14.6,-1.2) {userspace};
+\node[font=\tiny, gray, below left, inner sep=1pt] at (14.6,-1.2) {kernel};
+\draw[dashed, gray] (-1.9,-2.0) -- (14.6,-2.0);
+\node[font=\tiny, gray, below left, inner sep=1pt] at (14.6,-2.0) {device};
 \node[hd] at (2.1,0.4) {\code{cudaMalloc}};
 \node[hd] at (6.9,0.4) {UVM};
 \node[hd] at (11.7,0.4) {VMM};

@@ -139,6 +139,11 @@
 \usetikzlibrary{calc}
 \usepackage{booktabs}
 \usepackage{multirow}
+\usepackage{colortbl}   % \cellcolor in tables
+\newcommand{\procell}{\cellcolor{green!12}}
+\newcommand{\concell}{\cellcolor{red!12}}
+% compact bullet list inside a table cell
+\newcommand{\cellitems}[1]{\begin{itemize}[nosep, leftmargin=1em, topsep=0pt, after=\vspace{-\baselineskip}]#1\end{itemize}}
 \usepackage{array}
 
 \usepackage{xparse}

@@ -71,25 +71,27 @@ on all three, so the baselines run the same code as \libvmem.
 \centering
 \begin{tikzpicture}[
   box/.style={draw, rounded corners=2pt, font=\footnotesize, align=center, minimum height=0.55cm},
-  mem/.style={draw, fill=gray!15, font=\footnotesize, align=center, minimum height=0.7cm},
+  mem/.style={draw, fill=gray!15, font=\footnotesize, align=center, minimum height=0.8cm},
   arr/.style={-{Stealth[length=2mm]}},
-  sock/.style={{Stealth[length=1.6mm]}-{Stealth[length=1.6mm]}, dashed}]
-\foreach \i/\x in {1/0, 2/3.6, 3/7.2} {
-  \node[draw, rounded corners=3pt, minimum width=3.1cm, minimum height=2.0cm] (p\i) at (\x,0) {};
+  sock/.style={{Stealth[length=1.6mm]}-{Stealth[length=1.6mm]}, dashed, blue!60!black}]
+\foreach \i/\x in {1/0, 2/3.4, 3/6.8} {
+  \node[draw, rounded corners=3pt, minimum width=3.0cm, minimum height=2.0cm] (p\i) at (\x,0) {};
   \node[font=\footnotesize\bfseries, anchor=north] at (p\i.north) {process \i};
-  \node[box, minimum width=2.6cm] (a\i) at (\x,0.1) {allocator};
-  \node[box, minimum width=2.6cm] (b\i) at (\x,-0.6) {backend};
+  \node[box, minimum width=2.5cm] (a\i) at (\x,0.1) {allocator};
+  \node[box, minimum width=2.5cm] (b\i) at (\x,-0.6) {backend};
   \draw[arr] (a\i) -- (b\i);
 }
-\node[box, minimum width=3.4cm, fill=blue!8] (d) at (3.6,2.1) {\vmemd\\counts and limits};
-\foreach \i in {1,2,3} { \draw[sock] (p\i.north) -- (d.south); }
-\node[font=\scriptsize, align=center] at (6.9,1.75) {Unix socket: place,\\grant, report};
-\node[mem, minimum width=4.6cm] (v) at (1.5,-2.2) {VRAM};
-\node[mem, minimum width=4.6cm] (h) at (6.0,-2.2) {pinned host memory};
-\foreach \i in {1,2,3} { \draw[arr] (b\i.south) -- ++(0,-0.65) -| (v.north); \draw[arr] (b\i.south) -- ++(0,-0.65) -| (h.north); }
-\node[font=\scriptsize] at (3.75,-2.95) {kernels read host chunks over PCIe};
+\node[mem, minimum width=4.3cm] (v) at (1.2,-2.6) {VRAM};
+\node[mem, minimum width=4.3cm] (h) at (5.7,-2.6) {pinned host memory};
+\foreach \i in {1,2,3} { \draw[arr] (b\i.south) -- ++(0,-0.75) -| (v.north); \draw[arr] (b\i.south) -- ++(0,-0.75) -| (h.north); }
+\node[box, minimum width=2.4cm, minimum height=0.8cm, fill=blue!8] (d) at (10.1,-2.6) {\vmemd\\counts and limits};
+\foreach \i in {1,2,3} { \draw[dashed, blue!60!black] ([xshift=-0.35cm]b\i.south east) -- ([xshift=-0.35cm]b\i.south east |- 0,-1.95); }
+\draw[dashed, blue!60!black] ([xshift=-0.35cm]b1.south east |- 0,-1.95) -- (10.1,-1.95);
+\draw[sock] (10.1,-1.95) -- (d.north);
+\node[font=\scriptsize, align=center, blue!60!black] at (10.1,-1.15) {\code{vmem} backend only:\\place, grant, report};
+\node[font=\scriptsize] at (3.45,-3.3) {kernels read host chunks over PCIe};
 \end{tikzpicture}
-\caption{\libvmem on one GPU. Each process links the allocator and the backend, which create and map its own chunks in VRAM or pinned host memory. \vmemd sees only the size and location of each chunk, places new chunks and grants moves.}
+\caption{\libvmem on one GPU. Each process links the allocator and the backend, which create and map its own chunks in VRAM or pinned host memory. \vmemd sits beside the memory as a broker: the \code{vmem} backends ask it where to place each chunk and whether to move it, and it never touches GPU memory.}
 \label{fig:lv-arch}
 \end{figure}
 
@@ -114,7 +116,7 @@ on all three, so the baselines run the same code as \libvmem.
 \draw[arr] (host.north west) ++(0.4,0) to[bend left=25] node[lab, left] {\code{prefetch}} ($(dev.south west)+(0.4,0)$);
 \draw[arr] (dev) -- node[lab, above, sloped] {\code{free}} (gone);
 \draw[arr] (host) -- node[lab, below, sloped] {\code{free}} (gone);
-\node[lab, anchor=west] at (5.2,-1.75) {objects of at most \SI{1}{\mebi\byte} share a chunk and never move};
+\node[lab] at (3.75,-1.85) {objects of at most \SI{1}{\mebi\byte} share a chunk and never move};
 \end{tikzpicture}
 \caption{Life cycle of a chunk. \vmemd picks the location of a new chunk. A chunk moves only on an \code{evict} or \code{prefetch} hint that \vmemd grants, and it keeps its address in both states.}
 \label{fig:lv-life}
@@ -122,7 +124,94 @@ on all three, so the baselines run the same code as \libvmem.
 
 % \libvmem is a header-only C++ library of about 950 lines, and \vmemd is about
 % 480 lines of C++.
-We describe the parts that matter for the results.
+\libvmem has a control plane and a data plane. The control plane is what an operator sets before the programs run: which backend to use, how much memory the broker may hand out, and how chunks are sized. The data plane is the path that every allocation, move and free takes while the programs run. \Cref{tab:lv-config} lists the control-plane settings.
+
+\begin{table}[!ht]
+\centering
+\footnotesize
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.2\linewidth}>{\raggedright\arraybackslash}p{0.27\linewidth}>{\raggedright\arraybackslash}p{0.45\linewidth}@{}}
+\toprule
+Setting & Where & What it controls \\
+\midrule
+Backend & \code{VMEM\_BACKEND} or the program's config & which memory the allocator uses: \code{vmem}, \code{uvm} or \code{cuda} \\
+Broker & \code{VMEM\_DAEMON} or the program's config & whether the process joins \vmemd; without it, chunks go to the device until it is full \\
+Reconnect & the program's config & whether a process that lost the broker retries at its next create or move \\
+Small objects & the program's config & the size up to which objects share a \SI{2}{\mebi\byte} chunk and never move (\SI{1}{\mebi\byte}) \\
+VRAM limit & \vmemd config file & the device memory the broker hands out across all processes \\
+Host limit & \vmemd config file & the pinned host memory the broker hands out; pinned pages cannot be swapped \\
+Context overhead & \vmemd config file & the VRAM each process's CUDA context takes, counted when it connects \\
+Host pool & \code{VMEM\_HOST\_POOL\_MIB} & pinned host memory kept for reuse (\cref{sec:tv-hostpool}); off by default \\
+\bottomrule
+\end{tabular}
+\caption{Control-plane settings of \libvmem and \vmemd.}
+\label{tab:lv-config}
+\end{table}
+
+\paragraph{Limits and context overhead.} \vmemd reads its device and host
+limits from a configuration file. We chose a file because the right limit
+depends on what else runs on the machine, and because asking CUDA for the
+VRAM size would create a CUDA context inside the broker, which itself takes
+VRAM. Every CUDA context takes VRAM that \libvmem never sees. In our
+measurements a bare context took \SI{90}{\mebi\byte} and a context with cuBLAS
+loaded took \SI{102}{\mebi\byte}. The broker adds a fixed amount per process
+for this, \SI{100}{\mebi\byte} in our runs.
+
+The rest of this section describes the data plane. \Cref{fig:lv-calls} traces a create and a move on the \code{vmem} backend with \vmemd, and the same two calls on the \code{uvm} backend.
+
+\begin{figure}[!ht]
+\centering
+\begin{tikzpicture}[
+  ll/.style={draw=gray, dashed},
+  hd/.style={font=\scriptsize\bfseries, anchor=south},
+  msg/.style={-{Stealth[length=1.5mm]}},
+  rep/.style={-{Stealth[length=1.5mm]}, dashed},
+  ml/.style={font=\scriptsize, above, inner sep=1pt},
+  note/.style={draw, fill=gray!10, font=\scriptsize, inner sep=1.5pt, anchor=west, align=left},
+  title/.style={font=\footnotesize\bfseries, anchor=west}]
+% \lifelines{x0}{y0}{name of third}{depth}; lifelines 2.1 apart
+\newcommand{\lifelines}[4]{
+  \foreach \n/\dx in {app/0, backend/2.1, #3/4.2} {
+    \node[hd] at (#1+\dx,#2) {\n};
+    \draw[ll] (#1+\dx,#2) -- (#1+\dx,#2-#4);
+  }
+}
+\node[title] at (-0.5,1.0) {\code{vmem} backend with \vmemd};
+\node[font=\scriptsize\itshape] at (2.10,0.60) {create};
+\lifelines{0}{0}{\vmemd}{3.05}
+\draw[msg] (0.00,-0.35) -- node[ml] {\code{alloc(n)}} (2.10,-0.35);
+\draw[msg] (2.10,-0.80) -- node[ml] {\code{Alloc}(size)} (4.20,-0.80);
+\node[note] at (4.30,-1.25) {VRAM limit ok?\\else host};
+\draw[rep] (4.20,-1.80) -- node[ml] {device or host} (2.10,-1.80);
+\node[note] at (2.20,-2.25) {create, map};
+\draw[rep] (2.10,-2.65) -- node[ml] {pointer} (0.00,-2.65);
+\node[font=\scriptsize\itshape] at (10.50,0.60) {move};
+\lifelines{8.4}{0}{\vmemd}{3.05}
+\draw[msg] (8.40,-0.35) -- node[ml] {\code{evict(p)}} (10.50,-0.35);
+\draw[msg] (10.50,-0.80) -- node[ml] {\code{Move}(p, host)} (12.60,-0.80);
+\node[note] at (12.70,-1.25) {host limit ok?\\reserve bytes};
+\draw[rep] (12.60,-1.80) -- node[ml] {Ok or NoMemory} (10.50,-1.80);
+\node[note] at (10.60,-2.25) {copy, swap};
+\draw[msg] (10.50,-2.65) -- node[ml] {\code{MoveDone}} (12.60,-2.65);
+\node[title] at (-0.5,-3.6) {\code{uvm} backend};
+\node[font=\scriptsize\itshape] at (2.10,-4.00) {create};
+\lifelines{0}{-4.6}{driver}{2.15}
+\draw[msg] (0.00,-4.95) -- node[ml] {\code{alloc(n)}} (2.10,-4.95);
+\draw[msg] (2.10,-5.40) -- node[ml] {\code{cudaMallocManaged}} (4.20,-5.40);
+\node[note] at (4.30,-5.85) {addresses only;\\pages on first touch};
+\draw[rep] (2.10,-6.40) -- node[ml] {pointer} (0.00,-6.40);
+\node[font=\scriptsize\itshape] at (10.50,-4.00) {move};
+\lifelines{8.4}{-4.6}{driver}{2.15}
+\draw[msg] (8.40,-4.95) -- node[ml] {\code{evict(p)}} (10.50,-4.95);
+\draw[msg] (10.50,-5.40) -- node[ml] {\code{cudaMemPrefetchAsync}} (12.60,-5.40);
+\node[note] at (12.70,-5.85) {migrates pages;\\no limit, no refusal};
+\draw[rep] (10.50,-6.40) -- node[ml] {done} (8.40,-6.40);
+\end{tikzpicture}
+\caption{The data plane for a create and a move. With \vmemd, the broker checks its limits and chooses the location before the backend acts, and the backend reports the result. With \code{uvm}, the driver alone decides: nothing counts memory across processes, and a move is never refused.}
+\label{fig:lv-calls}
+\end{figure}
+
+
 
 \paragraph{Two pools.} The allocator sends requests of at most
 \SI{1}{\mebi\byte} to a small pool. It packs them into shared
@@ -151,15 +240,6 @@ running, the backend works alone. It places chunks on the device until
 \code{cuMemCreate} fails, then on the host, and it carries out every move. It
 reports all its live chunks to the broker when it reconnects.
 
-\paragraph{Limits and context overhead.} \vmemd reads its device and host
-limits from a configuration file. We chose a file because the right limit
-depends on what else runs on the machine, and because asking CUDA for the
-VRAM size would create a CUDA context inside the broker, which itself takes
-VRAM. Every CUDA context takes VRAM that \libvmem never sees. In our
-measurements a bare context took \SI{90}{\mebi\byte} and a context with cuBLAS
-loaded took \SI{102}{\mebi\byte}. The broker adds a fixed amount per process
-for this, \SI{100}{\mebi\byte} in our runs.
-
 \subsection{Results}
 \label{sec:lv-results}
 
@@ -173,7 +253,9 @@ for this, \SI{100}{\mebi\byte} in our runs.
 \end{itemize}
 
 We ran four processes at once without MPS, so their kernels took turns on the
-GPU. The machine was otherwise idle. We used three workloads, all written for
+GPU. The machine was otherwise idle, with swap off and the GPU clock locked at
+\SI{1800}{\mega\hertz}. Each configuration ran 5 times, in a rotated order and
+from a cool GPU, and we report the median. We used three workloads, all written for
 this project, and each process checks its own results against a computation
 on the host.
 
@@ -193,21 +275,21 @@ managed memory and turns each hint into \code{cudaMemPrefetchAsync}.
 \code{vmem} local uses the \code{vmem} backend without a broker. \code{vmem} +
 \vmemd adds the broker, with limits of \SI{5400}{\mebi\byte} of VRAM and
 \SI{3000}{\mebi\byte} of pinned host memory. \Cref{tab:lv-times} gives the
-time of each run. It covers the whole run, including process start-up.
+time of each configuration. It covers the whole run, including process start-up.
 
 \begin{table}[h]
 \centering
-\caption{Time for four processes to finish each workload, one run each.}
+\caption{Time for four processes to finish each workload. Median of 5 runs; the range follows where runs differed by \SI{0.1}{\second} or more.}
 \label{tab:lv-times}
 \begin{tabular}{@{}lrrr@{}}
 \toprule
 Configuration & GEMM & Image & Mix \\
 \midrule
 \code{cuda} & out of memory & out of memory & out of memory \\
-\code{raw} & \SI{16.6}{\second} & \SI{17.0}{\second} & \SI{11.3}{\second} \\
-\code{uvm} & \SI{16.6}{\second} & \SI{9.1}{\second} & \SI{11.4}{\second} \\
-\code{vmem} local & \SI{15.8}{\second} & \SI{4.6}{\second} & \SI{6.6}{\second} \\
-\code{vmem} + \vmemd & \SI{15.8}{\second} & \SI{3.5}{\second} & \SI{6.5}{\second} \\
+\code{raw} & \SI{21.5}{\second} & \SI{13.0}{\second} (12.9--13.3) & \SI{12.8}{\second} \\
+\code{uvm} & \SI{21.5}{\second} & \SI{8.8}{\second} (8.7--8.8) & \SI{13.0}{\second} \\
+\code{vmem} local & \SI{20.7}{\second} & \SI{4.3}{\second} (4.1--4.5) & \SI{8.4}{\second} \\
+\code{vmem} + \vmemd & \SI{20.7}{\second} (20.7--20.8) & \SI{3.1}{\second} (3.0--3.2) & \SI{8.5}{\second} \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -215,7 +297,7 @@ Configuration & GEMM & Image & Mix \\
 \begin{figure}[!ht]
 \centering
 \includegraphics[width=\linewidth]{../libvmem/analysis/image.png}
-\caption{Memory use over time in the image workload. VRAM (solid) and DRAM
+\caption{Memory use over time in the image workload, one run of each configuration. VRAM (solid) and DRAM
 (dashed) are shown above their values at the start. The right axis counts the
 hints that moved data in each \code{vmem} run.}
 \label{fig:lv-image}
@@ -228,31 +310,28 @@ In our experiments we observed the following.
     memory in all three. Every other configuration finished, and every
     process passed its result checks.
   \item In the image workload, both \code{vmem} configurations finished
-    first. \code{vmem} + \vmemd took \SI{3.5}{\second}, against
-    \SI{9.1}{\second} for \code{uvm}.
+    first. \code{vmem} + \vmemd took \SI{3.1}{\second}, 2.8 times faster than
+    \code{uvm} at \SI{8.8}{\second}.
   \item Spilling costs pinned host memory, which the OS cannot swap out. In
-    the image workload, \code{vmem} local pinned up to \SI{6825}{\mebi\byte}
-    of DRAM (\cref{fig:lv-image}). The broker held it to
-    \SI{3230}{\mebi\byte}.
-  \item The broker reached its host limit and refused 30 evictions in the
-    image workload. Those images stayed on the device, and 22 later
-    prefetches found their image already there. Only 68 hints moved data,
-    against 120 in \code{vmem} local. We think these saved copies make the
+    the image workload, peak DRAM use of \code{vmem} local rose by
+    \SI{6917}{\mebi\byte} (median; \cref{fig:lv-image} shows one run). The
+    broker held it to \SI{3347}{\mebi\byte}.
+  \item The broker reached its host limit and refused evictions in the
+    image workload (median 29, range 27 to 30). Those images stayed on the
+    device, and 22 later prefetches found their image already there. Only 69
+    hints moved data, against 120 in \code{vmem} local. We think these saved copies make the
     broker run the faster of the two.
   \item In the GEMM workload, which gives no hints, all configurations took
-    about \SI{16}{\second}. \code{vmem} placed the matrices that did not fit
+    about \SI{21}{\second}. \code{vmem} placed the matrices that did not fit
     in host memory, and this cost no time here.
-  \item In the mix workload, \code{vmem} took about \SI{6.5}{\second}, and
-    \code{uvm} and \code{raw} took about \SI{11.3}{\second}. The hints did not
+  \item In the mix workload, \code{vmem} took about \SI{8.5}{\second}, and
+    \code{uvm} and \code{raw} took about \SI{13}{\second}. The hints did not
     help UVM in this workload. We have not found out why.
   \item In every run with \vmemd, the broker's counts returned to zero when
     the processes exited.
 \end{itemize}
 
-Each configuration ran once, on one GPU. \Cref{sec:limitations} lists the
-limits of this setup.
-
-\TODO{Rerun each configuration 5 times (tracker 1Biv), then replace the table with the median and range.}
+\Cref{sec:limitations} lists the limits of this setup.
 
 \subsection{What the broker cannot see}
 \label{sec:lv-gap}

@@ -1,0 +1,15 @@
+date Mon Nov 30 01:51:12 2026
+git b5ada12
+args {'tag': 'pool', 'configs': 'torch,vmem-max,vmem-max-hints,uvm,uvm-hints', 'rounds': 4, 'cool': 50, 'vram_mib': 0, 'dram_mib': 0, 'mhz': 1800, 'cpus': '2-7', 'timeout': 1800, 'extra': []}
+env {}
+
+persistence_mode, pstate, clocks.current.sm [MHz], clocks.current.memory [MHz], temperature.gpu, power.draw [W], pcie.link.gen.current, pcie.link.width.current, clocks_event_reasons.active
+Enabled, P5, 1800 MHz, 810 MHz, 50, 9.84 W, 2, 8, 0x0000000000000001
+MemTotal:       15630120 kB
+MemAvailable:   13935144 kB
+SwapTotal:             0 kB
+SwapFree:              0 kB
+governor performance, AC 1
+desktop inactive, nvidia-powerd inactive
+saved state: /home/dietcoke/.cache/libvmem-bench-state (run down to restore)
+GPU processes:

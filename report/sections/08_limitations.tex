@@ -1,14 +1,13 @@
 \section{Limitations}
 \label{sec:limitations}
 
-\TODO{Collect all caveats here: single runs, one laptop GPU, no MPS runs with \libvmem or \torchvmem.}
-\TODO{List the design limits: 2 MiB move unit, no access information, pinned host memory cannot swap, host reads limited to about 13 GB/s.}
-\TODO{List the \torchvmem limits: memory stats calls fail, \code{record\_stream} is ignored, small tensors never move, moves block. List the PyTorch blind spots: \code{torch.compile}, CUDA graphs and NCCL memory never move.}
-
-\paragraph{The \torchvmem benchmark.} Three limits apply to the results of \cref{sec:tv-eval}.
+Our results hold for the setup we tested, with the following limits.
 
 \begin{itemize}
-  \item We ran one input size, 4096 tokens, at which compute sets the time of PyTorch offload. We did not measure other sizes.
-  \item We placed the hints by hand, with the same split of resident and offloaded layers as PyTorch offload and with knowledge of the layer order. The results measure the cost of the move mechanism with placement held fixed, and they do not measure how well a rule would choose what to move.
-  \item \code{evict} and \code{prefetch} block the calling thread until the copy is done, so the benchmark staggers them to overlap compute.
+  \item We ran every experiment on one laptop GPU, an RTX 4050 with 6 GB of VRAM. We did not do runs on different hardware.
+  \item We did not run Nixie, Prism or the other systems of \cref{sec:survey}. Our comparison with them rests on their papers.
+  \item We placed every move by hand, knowing the access order. A rule that predicts moves will make mistakes, so its results may differ from ours.
+  \item The \torchvmem benchmark covers one workload: inference over identical layers in a fixed order.
+  \item A move can only copy a whole allocation of at least \SI{2}{\mebi\byte}, because VMM could not map part of one in our experiments. Tensors of up to \SI{1}{\mebi\byte} never move under our design.
+  \item Two results of \cref{sec:lv-results} lack an explanation. UVM hints did not help in the mix workload, it needs to be investigated. And, we found that \vmemd beat local mode in the image workload as it refused about 30 evictions, but we have not explained this result either.
 \end{itemize}

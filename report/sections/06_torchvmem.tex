@@ -296,3 +296,60 @@ PyTorch offload & \SI{1.96}{\second} & 1.00 & \SI{3.9}{\gibi\byte} \\
 
 \paragraph{Summary.} When the model fits in VRAM, \torchvmem adds no measurable time. On a model larger than VRAM, \torchvmem with hand-placed moves and the host pool ran within about 1\% of PyTorch's own offload and used the same host memory, while UVM with the same hints used about 70\% more. Next, we will let \torchvmem place the moves itself (goal 5).
 
+\subsection{Summary: \torchvmem against PyTorch's allocator}
+\label{sec:tv-summary}
+
+\Cref{tab:tv-summary} compares \torchvmem with PyTorch's own caching allocator on four broad points. Green cells are advantages and red cells are drawbacks; a point with both for one design takes two cells.
+
+\begin{table}[!ht]
+\centering
+\footnotesize
+\renewcommand{\arraystretch}{1.35}
+\setlength{\aboverulesep}{0pt}\setlength{\belowrulesep}{0pt}
+\begin{tabular}{>{\raggedright\arraybackslash}p{0.15\linewidth}>{\raggedright\arraybackslash}p{0.375\linewidth}>{\raggedright\arraybackslash}p{0.375\linewidth}}
+\toprule
+ & \textbf{\torchvmem} & \textbf{PyTorch's allocator} \\[2pt]
+\midrule
+% ---- memory beyond VRAM ----
+\multirow{2}{=}{\textbf{Memory beyond VRAM}} &
+\procell\cellitems{\item Tensors that do not fit spill to pinned host memory, and kernels read them over PCIe, so the program keeps running.
+\item With hints and the host pool, within 1\% of PyTorch offload (\cref{sec:tv-eval}).} &
+\procell\cellitems{\item Hand-written offload sets the speed for this workload (\SI{1.96}{\second} per pass).} \\
+ &
+\concell\cellitems{\item Without hints, 5.8 times slower than PyTorch offload: kernels read host weights many times over PCIe.
+\item Pinned host memory cannot be swapped out.} &
+\concell\cellitems{\item An allocation that does not fit fails, even with free host memory.
+\item Offload must be written by hand: copy streams, spare GPU buffers and copies.} \\
+\midrule
+% ---- moving data ----
+\multirow{2}{=}{\textbf{Moving data}} &
+\procell\cellitems{\item A move keeps the tensor's address, so model code and PyTorch state do not change.
+\item Any stream may reuse freed memory; it waits on the GPU, never on the host (\cref{sec:tv-allocator}).} &
+\procell\cellitems{\item Copies are queued on a stream and do not block the host.} \\
+ &
+\concell\cellitems{\item Hints are placed by hand for now.
+\item Each move blocks the host thread until its copy ends.
+\item Tensors of up to \SI{1}{\mebi\byte} never move.} &
+\concell\cellitems{\item A copy makes a new tensor, and the program must switch its references to it.
+\item Freed memory is reused only on the stream that allocated it, unless the program calls \code{record\_stream}.} \\
+\midrule
+% ---- overhead and tooling ----
+\multirow{2}{=}{\textbf{Overhead and tooling}} &
+\procell\cellitems{\item No measurable time when the model fits in VRAM, and about \SI{250}{\mebi\byte} lower peak VRAM (\cref{sec:tv-eval}).
+\item One switch selects the \code{vmem}, \code{uvm} or \code{cuda} backend.} &
+\procell\cellitems{\item Mature: blocks split and merge, \code{expandable\_segments} cuts fragmentation, and memory statistics and snapshots work.} \\
+ &
+\concell\cellitems{\item PyTorch's memory statistics do not work with a pluggable allocator, and \code{record\_stream} has no effect.
+\item The backend does not see the allocator's cache, so its placement decisions miss cached memory.} &
+\procell \\
+\midrule
+% ---- several programs ----
+\textbf{Several programs} &
+\procell\cellitems{\item \vmemd enforces VRAM and host limits across processes.
+\item With the same hints, peak host memory was \SI{3.9}{\gibi\byte}, against \SI{6.5}{\gibi\byte} for UVM.} &
+\concell\cellitems{\item Each process caches on its own and sees no other process; a second program fails once the first one's cache holds the VRAM.} \\
+\bottomrule
+\end{tabular}
+\caption{\torchvmem against PyTorch's own caching allocator. Green: advantage. Red: drawback.}
+\label{tab:tv-summary}
+\end{table}
