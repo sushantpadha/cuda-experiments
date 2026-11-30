@@ -1,0 +1,41 @@
+\section{Experiences, learnings and conclusion}
+\label{sec:lessons}
+
+This section describes our experiences while building the three designs and what we learned from them, and then concludes the report.
+
+\subsection{Experiences}
+
+The following experiences shaped the project.
+
+\begin{itemize}
+  % please rephrase in simpler fashion no need to draw gradn "riskiest first" assumption can just state what you did and its fine; this reads as overclaimed and pretentious
+  \item \textbf{We disproved our first design early.} Testing the primitives showed that remapping memory under a running kernel crashed in 20 of 20 trials (\cref{sec:tr-flaw}), so we dropped transparent moves before we built them.
+  % again, no preaching, this can be an experience bullet.
+  \item \textbf{Related work changed our scope.} Nixie and MSched already covered most of our original plan. We moved to programs that run at the same time, in userspace only, and to general workloads. A general userspace allocator then turned out to need too many hints from the programmer to pay off, so we narrowed to one framework, PyTorch (\cref{sec:lv-gap}).
+  % again man dont preach; in fact stick to my version of this
+  \item \textbf{We measured the VMM calls to get a clear picture.} This study (\cref{sec:bg-sync}) made the difference from UVM concrete. For example, VMM calls involve work on both the host and the device, cannot be queued like other GPU work, and therefore block the host.
+  % DONT PREACH PLEASE GOD
+  \item \textbf{Profiling found the cause of a slowdown.} In the \torchvmem evaluation, \code{vmem} with hints was 11\% slower than \code{uvm} with hints, because it pinned new host memory on every evict. A pool of pinned host memory fixed this (\cref{sec:tv-hostpool}).
+  % STOP PREACHING MY GOD JUST REPEAT MY VERSION
+  \item \textbf{Accounting for memory is hard.} In our tests, each CUDA context took \SIrange{90}{300}{\mebi\byte} of VRAM, and the CUDA runtime of four processes took about \SI{350}{\mebi\byte} of DRAM that \vmemd did not count (\cref{sec:lv-results}).
+  % DONT PREACH MY GOD
+  \item \textbf{We learned which controls matter when benchmarking on a laptop.} We stopped the desktop, turned swap off, locked the GPU clock, rotated the order of runs and reported medians (\cref{app:setup}). Runs of one configuration then differed by less than 2\%.
+  % DELETE This one
+\end{itemize}
+
+\subsection{Learnings}
+
+We draw the following learnings from the three designs.
+
+\begin{itemize}
+  % PERFECT
+  \item \textbf{Map the problem onto a known system.} Our problem is the one that \textbf{operating-system paging} solves (\cref{sec:bg-os}). The mapping showed early what VMM lacks, a fault handler and use and dirty bits, and it pointed to known answers such as ballooning (\cref{sec:related-balloon}) and swap-style moves (\cref{sec:next-async}).
+  % needs shortening
+  \item \textbf{Transparency costs information.} A safe move must know when data is idle. Our transparent design could not learn this (\cref{sec:tr-flaw}), so \libvmem asks the programmer and \torchvmem asks PyTorch. \textbf{Each design gave up some generality to gain information.}
+  % perfect
+  \item \textbf{Allocator details matter for performance.} Small allocator choices decide what can move and where. Tensors of up to \SI{1}{\mebi\byte} share chunks and never move, and idle cached blocks hold VRAM that the backend cannot see (\cref{sec:tv-allocator}).
+  % needs shortening + better rephrase
+  \item \textbf{A library comes with tradeoffs.} With hand-placed moves, \torchvmem only matched hand-written offload (\cref{sec:tv-eval}), and it adds a dependency of its own. A library is worth using only when it saves more effort than optimizing the code by hand.
+  % can be rephrased much better into splitting the abstraction; allocator state (bookkeeping + allocator logic) vs issuing calls and tracking results (acts as translation between different memory APIs and uniform allocator API as seen by consumer) vs shared broker; furhter 2nd split of abstraction is that broker only "tracks" and only coarse information because A it does not own since allocator owns and B it cannot make sense of allocator specific fine information since its used to drive decisions on hints and will use minimal info (ok this last point is weak)
+  \item \textbf{The abstractions split naturally into three layers.} The allocator keeps the state of each object, the backend translates its calls into one memory API, and the broker only counts the memory of each process (\cref{sec:lv-design}). Each layer needs less detail than the one above it, so we could swap backends and add the broker without changing the allocator.
+\end{itemize}

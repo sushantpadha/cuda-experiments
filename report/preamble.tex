@@ -81,8 +81,11 @@
 % Graphics
 \usepackage{graphicx}
 \usepackage{subcaption}
-\captionsetup[figure]{font=small}
-\captionsetup[sub]{font=footnotesize}
+% captions: smaller than body text, bold label, indented from both margins
+\captionsetup{font=small, labelfont=bf, labelsep=period, margin=1.5em, skip=6pt}
+\captionsetup[table]{position=top}
+\captionsetup[sub]{font=footnotesize, margin=0pt}
+\captionsetup[lstlisting]{font=small, labelfont=bf, labelsep=period, margin=1.5em}
 
 % Code Listings
 \usepackage{listings}

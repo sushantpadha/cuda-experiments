@@ -8,10 +8,10 @@
 
 Neither standard option serves several processes that share one GPU. With \code{cudaMalloc}, the next allocation fails once VRAM is full. With UVM, every process keeps running, but the driver decides for the whole device which pages stay in VRAM, and the application can only give advisory hints.
 
-\subsection{Goals}
+\subsection{Requirements}
 \label{sec:lv-goals}
 
-\libvmem is designed for all six goals of \cref{tab:related-goals}. Goals 3 and 6 follow from the design: it runs in userspace on the stock driver, and it moves a chunk only after the application has declared it idle. Our benchmarks test goals 1, 2, 4 and 5 (\cref{sec:lv-results}).
+\libvmem is designed for requirements 1 to 6 of \cref{tab:related-goals}, and meets requirement 7 only through hints. Requirements 3 and 6 follow from the design: it runs in userspace on the stock driver, and it moves a chunk only after the application has declared it idle. Our benchmarks test requirements 1, 2, 4 and 5 (\cref{sec:lv-results}).
 
 \subsection{Design}
 \label{sec:lv-design}
@@ -79,7 +79,7 @@ on all three, so the baselines run the same code as \libvmem.
 \node[font=\scriptsize, align=center, blue!60!black] at (10.1,-1.15) {\code{vmem} backend only:\\place, grant, report};
 \node[font=\scriptsize] at (3.45,-3.3) {kernels read host chunks over PCIe};
 \end{tikzpicture}
-\caption{\libvmem on one GPU. Each process links the allocator and the backend, which create and map its own chunks in VRAM or pinned host memory. \vmemd sits beside the memory as a broker: the \code{vmem} backends ask it where to place each chunk and whether to move it, and it never touches GPU memory.}
+\caption{\textbf{\libvmem on one GPU.} Each process links the allocator and the backend, which create and map its own chunks in VRAM or pinned host memory. \vmemd sits beside the memory as a broker: the \code{vmem} backends ask it where to place each chunk and whether to move it, and it never touches GPU memory.}
 \label{fig:lv-arch}
 \end{figure}
 
@@ -106,7 +106,7 @@ on all three, so the baselines run the same code as \libvmem.
 \draw[arr] (host) -- node[lab, below, sloped] {\code{free}} (gone);
 \node[lab] at (3.75,-1.85) {objects of at most \SI{1}{\mebi\byte} share a chunk and never move};
 \end{tikzpicture}
-\caption{Life cycle of a chunk. \vmemd picks the location of a new chunk. A chunk moves only on an \code{evict} or \code{prefetch} hint that \vmemd grants, and it keeps its address in both states.}
+\caption{\textbf{Life cycle of a chunk.} \vmemd picks the location of a new chunk. A chunk moves only on an \code{evict} or \code{prefetch} hint that \vmemd grants, and it keeps its address in both states.}
 \label{fig:lv-life}
 \end{figure}
 
@@ -118,6 +118,8 @@ on all three, so the baselines run the same code as \libvmem.
 \centering
 \footnotesize
 \renewcommand{\arraystretch}{1.15}
+\caption{Control-plane settings of \libvmem and \vmemd.}
+\label{tab:lv-config}
 \begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.2\linewidth}>{\raggedright\arraybackslash}p{0.27\linewidth}>{\raggedright\arraybackslash}p{0.45\linewidth}@{}}
 \toprule
 Setting & Where & What it controls \\
@@ -132,8 +134,6 @@ Context overhead & \vmemd config file & the VRAM each process's CUDA context tak
 Host pool & \code{VMEM\_HOST\_POOL\_MIB} & pinned host memory kept for reuse (\cref{sec:tv-hostpool}); off by default \\
 \bottomrule
 \end{tabular}
-\caption{Control-plane settings of \libvmem and \vmemd.}
-\label{tab:lv-config}
 \end{table}
 
 \paragraph{Limits and context overhead.} \vmemd reads its device and host
@@ -195,7 +195,7 @@ The rest of this section describes the data plane. \Cref{fig:lv-calls} traces a 
 \node[note] at (12.70,-5.85) {migrates pages;\\no limit, no refusal};
 \draw[rep] (10.50,-6.40) -- node[ml] {done} (8.40,-6.40);
 \end{tikzpicture}
-\caption{The data plane for a create and a move. With \vmemd, the broker checks its limits and chooses the location before the backend acts, and the backend reports the result. With \code{uvm}, the driver alone decides: nothing counts memory across processes, and a move is never refused.}
+\caption{\textbf{The data plane for a create and a move.} With \vmemd, the broker checks its limits and chooses the location before the backend acts, and the backend reports the result. With \code{uvm}, the driver alone decides: nothing counts memory across processes, and a move is never refused.}
 \label{fig:lv-calls}
 \end{figure}
 
@@ -233,9 +233,9 @@ reports all its live chunks to the broker when it reconnects.
 
 \paragraph{Overview.} In the evaluation we resolve three questions. Do all programs
 finish with correct results when together they need more memory than the VRAM
-(goals 1 and 2 in \cref{tab:related-goals})? How does their run time compare
+(requirements 1 and 2 in \cref{tab:related-goals})? How does their run time compare
 with UVM? How much pinned host memory does spilling cost, and can \vmemd cap
-it (goal 5)? The answers depend on how a program uses memory (goal 4). For a
+it (requirement 5)? The answers depend on how a program uses memory (requirement 4). For a
 program that reuses its data, efficient placement matters more; and for a program that streams
 data larger than the VRAM, moving data at the right time matters more.
 We test both patterns, alone and together.
@@ -243,7 +243,10 @@ We test both patterns, alone and together.
 \paragraph{Setup.} All tests ran on the laptop described in
 \cref{app:setup}, with \SI{6141}{\mebi\byte} of VRAM. Four processes ran at
 once without MPS, so their kernels took turns on the GPU. Each configuration
-ran 5 times in a rotated order, and we report the median.
+ran 5 times in a rotated order, and we report the median. Before these runs,
+unit tests checked the allocator on every backend, and a stress test of four
+processes making random calls checked the data and the broker's counts after
+every call.
 
 We compare five configurations: \code{cuda} (\code{cudaMalloc}), \code{raw}
 (\code{cudaMallocManaged} without hints), \code{uvm} (managed memory, each hint
@@ -272,7 +275,7 @@ once the CUDA contexts are counted (\cref{sec:lv-impl}).
 
 \begin{table}[h]
 \centering
-\caption{Time for four processes to finish each workload, including process start-up. Median of 5 runs; the range is given where runs differed by \SI{0.1}{\second} or more.}
+\caption{\textbf{Time for four processes to finish each workload, including process start-up.} Median of 5 runs; the range is given where runs differed by \SI{0.1}{\second} or more.}
 \label{tab:lv-times}
 \begin{tabular}{@{}lrrr@{}}
 \toprule
@@ -290,9 +293,9 @@ Configuration & GEMM & Image & Mix \\
 \begin{figure}[!ht]
 \centering
 \includegraphics[width=\linewidth]{../libvmem/analysis/image.png}
-\caption{Memory use over time in the image workload, one run of each configuration. VRAM (solid) and DRAM
-(dashed) are shown above their values at the start. The right axis counts the
-hints that moved data in each \code{vmem} run.}
+\caption{\textbf{Memory use over time in the image workload.} One run of each configuration (\code{uvm, no hints} is \code{raw}). Left axis: VRAM (solid) and DRAM
+(dashed) used above their values at the start, in MiB, with each peak dotted. Right axis: the cumulative count of
+hints that moved data in each \code{vmem} run (shaded).}
 \label{fig:lv-image}
 \end{figure}
 
@@ -328,26 +331,19 @@ experiments we observed the following.
 
 \textbf{Why host placement cost no time in GEMM.} First, GEMM barely exceeds the VRAM. Its matrices take
 \SI{6048}{\mebi\byte}, and about \SI{90}{\mebi\byte} per CUDA context the
-four processes need about \SI{6.4}{\giga\byte} against the
+four processes need about \SI{6408}{\mebi\byte} against the
 \SI{6141}{\mebi\byte} of VRAM. Second, only output matrices went to host
 memory because each process allocates A, B and C in that order, so the broker placed some processes' C in host
 memory (about \SI{1.2}{\giga\byte} in all). The kernel writes each element of C only once which accounts for roughly
 \SI{0.1}{\second} of a \SI{21}{\second} run.
 
-\textbf{Justifying gap between UVM and \code{vmem}.} Nixie
-reports that on a fault, the UVM driver evicts a page before it fetches the
-needed one, which leaves half of the PCIe bandwidth unused
-\citep{xu2026nixie}. The driver source also states that after data moves to
+\textbf{Gap between UVM and \code{vmem}.} One cause may be the
+UVM fault path, which Nixie reports leaves half of the PCIe bandwidth unused
+(\cref{sec:related}). The driver source also states that after data moves to
 the GPU, its host page may stay allocated as a cache
 \citep{nvidia_open_gpu_modules}, so the host memory of \code{uvm} need not
 shrink eagerly. This requires further investigation to confirm (see \cref{sec:next-uvm}).
 
-\paragraph{Summary.} Every configuration except \code{cuda} ran all three
-workloads to completion with correct results. On the streaming workload,
-\code{vmem} + \vmemd was 2.8 times faster than \code{uvm} and used about half
-the host memory of local mode. On the fixed-footprint workload, placement in
-host memory cost no time. \Cref{sec:limitations} lists the limits of this
-setup.
 
 
 \subsection{What the broker cannot see}

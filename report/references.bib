@@ -1,34 +1,43 @@
-% TODO: add refs (CUDA VMM docs, PyTorch allocator source/blog, Rodinia, GPUBench, UVM papers)
-
-@misc{cuda_programming_guide,
+@manual{cuda_programming_guide,
   author       = {{NVIDIA Corporation}},
-  title        = {CUDA Programming Guide},
-  year         = {2026},
-  howpublished = {\url{https://docs.nvidia.com/cuda/cuda-programming-guide/index.html}},
-  note         = {Version 13.4.2; Accessed: 2026-09-23}
+  title        = {{CUDA C++} Programming Guide},
+  year         = {2025},
+  edition      = {Release 13.0},
+  url          = {https://docs.nvidia.com/cuda/archive/13.0.0/cuda-c-programming-guide/index.html},
+  note         = {Accessed: 2026-12-01}
 }
 
 @inproceedings{xu2026nixie,
   author    = {Xu, Yechen and Wang, Yifei and Ren, Nathanael and Chen, Yiran and Zhuo, Danyang},
   title     = {Nixie: Efficient, Transparent Temporal Multiplexing for Consumer {GPUs}},
-  booktitle = {USENIX Symposium on Operating Systems Design and Implementation (OSDI)},
+  booktitle = {20th USENIX Symposium on Operating Systems Design and Implementation (OSDI 26)},
   year      = {2026},
-  note      = {arXiv:2601.11743}
+  pages     = {2085--2101},
+  address   = {Seattle, WA},
+  publisher = {USENIX Association},
+  url       = {https://www.usenix.org/conference/osdi26/presentation/xu-yechen}
 }
 
 @inproceedings{yu2026prism,
-  author    = {Yu, Shan and Qiao, Yifan and Ma, Mingyuan and Li, Yangmin and Yang, Shuo and Tong, Xinyuan and Wang, Yang and others},
+  author    = {Yu, Shan and Qiao, Yifan and Ma, Mingyuan and Li, Yangmin and Yang, Shuo and Tong, Xinyuan and Wang, Yang and Xie, Zhiqiang and An, Yuwei and Cao, Shiyi and Bao, Ke and Vij, Deepak and Ding, Xiaoning and Wang, Yichen and Lu, Qingda and Wang, Zhong and Gao, Gao and Xu, Harry and Shu, Junyi and Xing, Jiarong and Sheng, Ying},
   title     = {Prism: Cost-Efficient Multi-{LLM} Serving via {GPU} Memory Ballooning},
-  booktitle = {USENIX Symposium on Operating Systems Design and Implementation (OSDI)},
+  booktitle = {20th USENIX Symposium on Operating Systems Design and Implementation (OSDI 26)},
   year      = {2026},
-  note      = {arXiv:2505.04021}
+  pages     = {75--93},
+  address   = {Seattle, WA},
+  publisher = {USENIX Association},
+  url       = {https://www.usenix.org/conference/osdi26/presentation/yu-shan}
 }
 
 @inproceedings{waldspurger2002esx,
   author    = {Waldspurger, Carl A.},
   title     = {Memory Resource Management in {VMware ESX} Server},
-  booktitle = {USENIX Symposium on Operating Systems Design and Implementation (OSDI)},
-  year      = {2002}
+  booktitle = {5th Symposium on Operating Systems Design and Implementation (OSDI 02)},
+  year      = {2002},
+  pages     = {181--194},
+  address   = {Boston, MA},
+  publisher = {USENIX Association},
+  doi       = {10.1145/1060289.1060307}
 }
 
 @misc{perry2020vmm,
@@ -42,25 +51,25 @@
 @misc{cuda_runtime_sync,
   author       = {{NVIDIA Corporation}},
   title        = {{CUDA} Runtime {API}: {API} Synchronization Behavior},
-  year         = {2026},
-  howpublished = {\url{https://docs.nvidia.com/cuda/cuda-runtime-api/api-sync-behavior.html}},
-  note         = {Version 13.5; Accessed: 2026-11-30}
+  year         = {2025},
+  howpublished = {CUDA 13.0 documentation, \url{https://docs.nvidia.com/cuda/archive/13.0.0/cuda-runtime-api/api-sync-behavior.html}},
+  note         = {Accessed: 2026-12-01}
 }
 
 @misc{nvidia_mps,
   author       = {{NVIDIA Corporation}},
-  title        = {Multi-Process Service},
+  title        = {Multi-Process Service: Architecture},
   year         = {2026},
-  howpublished = {\url{https://docs.nvidia.com/deploy/mps/index.html}},
-  note         = {Accessed: 2026-11-30}
+  howpublished = {\url{https://docs.nvidia.com/deploy/mps/architecture.html}},
+  note         = {Accessed: 2026-12-01}
 }
 
 @misc{pytorch_cuda_semantics,
   author       = {{PyTorch Contributors}},
   title        = {{CUDA} Semantics},
   year         = {2026},
-  howpublished = {PyTorch 2.15 documentation, \url{https://docs.pytorch.org/docs/2.15/notes/cuda.html}},
-  note         = {Accessed: 2026-11-30}
+  howpublished = {PyTorch 2.14 documentation, \url{https://docs.pytorch.org/docs/2.14/notes/cuda.html}},
+  note         = {Accessed: 2026-12-01}
 }
 
 @book{ostep,
@@ -74,8 +83,10 @@
 @inproceedings{guo2024gmlake,
   author    = {Guo, Cong and Zhang, Rui and Xu, Jiale and Leng, Jingwen and Liu, Zihan and Huang, Ziyu and Guo, Minyi and Wu, Hao and Zhao, Shouren and Zhao, Junping and Zhang, Ke},
   title     = {{GMLake}: Efficient and Transparent {GPU} Memory Defragmentation for Large-scale {DNN} Training with Virtual Memory Stitching},
-  booktitle = {ACM International Conference on Architectural Support for Programming Languages and Operating Systems (ASPLOS)},
+  booktitle = {Proceedings of the 29th ACM International Conference on Architectural Support for Programming Languages and Operating Systems, Volume 2 (ASPLOS '24)},
   year      = {2024},
+  pages     = {450--466},
+  publisher = {ACM},
   doi       = {10.1145/3620665.3640423}
 }
 
@@ -83,31 +94,33 @@
   author       = {Shen, Weihang and Chen, Yinqiu and Chen, Rong and Chen, Haibo},
   title        = {Towards Fully-fledged {GPU} Multitasking via Proactive Memory Scheduling},
   year         = {2025},
-  howpublished = {arXiv:2512.24637}
+  howpublished = {arXiv:2512.24637},
+  note         = {Version 3, 6 November 2026},
+  url          = {https://arxiv.org/abs/2512.24637}
 }
 
 @misc{pytorch_record_stream,
   author       = {{PyTorch Contributors}},
   title        = {torch.{Tensor}.record\_stream},
   year         = {2026},
-  howpublished = {PyTorch 2.15 documentation, \url{https://docs.pytorch.org/docs/2.15/generated/torch.Tensor.record_stream.html}},
-  note         = {Accessed: 2026-11-30}
+  howpublished = {PyTorch 2.14 documentation, \url{https://docs.pytorch.org/docs/2.14/generated/torch.Tensor.record_stream.html}},
+  note         = {Accessed: 2026-12-01}
 }
 
 @misc{pytorch_cca_src,
   author       = {{PyTorch Contributors}},
   title        = {{CUDACachingAllocator.cpp}},
   year         = {2026},
-  howpublished = {PyTorch source, tag v2.15.0, \url{https://github.com/pytorch/pytorch/blob/v2.15.0/c10/cuda/CUDACachingAllocator.cpp}},
-  note         = {Accessed: 2026-11-30}
+  howpublished = {PyTorch source, tag v2.14.0, \url{https://github.com/pytorch/pytorch/blob/v2.14.0/c10/cuda/CUDACachingAllocator.cpp}},
+  note         = {Accessed: 2026-12-01}
 }
 
 @misc{pytorch_pluggable_src,
   author       = {{PyTorch Contributors}},
   title        = {{CUDAPluggableAllocator.cpp}},
   year         = {2026},
-  howpublished = {PyTorch source, tag v2.15.0, \url{https://github.com/pytorch/pytorch/blob/v2.15.0/torch/csrc/cuda/CUDAPluggableAllocator.cpp}},
-  note         = {Accessed: 2026-11-30}
+  howpublished = {PyTorch source, tag v2.14.0, \url{https://github.com/pytorch/pytorch/blob/v2.14.0/torch/csrc/cuda/CUDAPluggableAllocator.cpp}},
+  note         = {Accessed: 2026-12-01}
 }
 
 @misc{garg2021oversub,
@@ -118,12 +131,20 @@
   note         = {Accessed: 2026-11-30}
 }
 
-@misc{nvidia_rtx50_desktop,
+@misc{nvidia_rtx5050_desktop,
   author       = {{NVIDIA Corporation}},
-  title        = {{GeForce RTX} 50 Series Graphics Cards},
+  title        = {{GeForce RTX} 5050 Desktop: Specifications},
   year         = {2026},
-  howpublished = {\url{https://www.nvidia.com/en-us/geforce/graphics-cards/50-series/}},
-  note         = {Per-card specification pages; accessed: 2026-11-30}
+  howpublished = {\url{https://www.nvidia.com/en-us/geforce/graphics-cards/50-series/rtx-5050/}},
+  note         = {Accessed: 2026-12-01}
+}
+
+@misc{nvidia_rtx5090_desktop,
+  author       = {{NVIDIA Corporation}},
+  title        = {{GeForce RTX} 5090: Specifications},
+  year         = {2026},
+  howpublished = {\url{https://www.nvidia.com/en-us/geforce/graphics-cards/50-series/rtx-5090/}},
+  note         = {Accessed: 2026-12-01}
 }
 
 @misc{nvidia_rtx50_laptop,
@@ -131,7 +152,7 @@
   title        = {{GeForce RTX} 50 Series Laptops},
   year         = {2026},
   howpublished = {\url{https://www.nvidia.com/en-us/geforce/laptops/50-series/}},
-  note         = {Accessed: 2026-11-30}
+  note         = {Accessed: 2026-12-01}
 }
 
 @misc{nvidia_open_gpu_modules,
@@ -139,13 +160,15 @@
   title        = {{NVIDIA} Linux Open {GPU} Kernel Module Source},
   year         = {2026},
   howpublished = {\url{https://github.com/NVIDIA/open-gpu-kernel-modules}},
-  note         = {Release 580.178.04, \texttt{kernel-open/nvidia-uvm/uvm\_va\_block.h}; Accessed: 2026-11-30}
+  note         = {Release 580.178.04, \texttt{kernel-open/nvidia-uvm/uvm\_va\_block.h}; Accessed: 2026-12-01}
 }
 
 @inproceedings{allen2021uvm,
   author    = {Allen, Tyler and Ge, Rong},
   title     = {In-Depth Analyses of Unified Virtual Memory System for {GPU} Accelerated Computing},
-  booktitle = {International Conference for High Performance Computing, Networking, Storage and Analysis (SC)},
+  booktitle = {Proceedings of the International Conference for High Performance Computing, Networking, Storage and Analysis (SC '21)},
   year      = {2021},
+  pages     = {1--15},
+  publisher = {ACM},
   doi       = {10.1145/3458817.3480855}
 }

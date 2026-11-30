@@ -8,12 +8,12 @@
   tag/.style={font=\sffamily\itshape\fontsize{6.3}{7.4}\selectfont, text=black!70},
 ]
 % ---- one process ----
-\node[lay=blue] (prog) at (0,0) {\textbf{PyTorch program}\\model code;\ \ \code{tv.install()};\ \ hints \code{tv.touch}, \code{tv.evict}, \code{tv.prefetch}};
+\node[lay=blue] (prog) at (0,0) {\textbf{PyTorch program}\\\code{tv.install()};\ \ \code{tv.touch}, \code{tv.evict}, \code{tv.prefetch}, \code{tv.info}};
 \node[lay=black, minimum height=1.25cm] (pt) at (0,-1.45) {};
 \node[anchor=north, font=\sffamily\bfseries\fontsize{7}{8.4}\selectfont] at (pt.north) {PyTorch};
 \node[sub=black, minimum width=3.3cm] (ops) at (-1.75,-1.62) {operators and dispatcher};
 \node[sub=orange, minimum width=3.3cm] (pa) at (1.75,-1.62) {\code{CUDAPluggableAllocator}\\replaces the caching allocator};
-\node[lay=orange] (lib) at (0,-2.95) {\textbf{\torchvmem} (\code{libtorchvmem.so})\\block cache, stream events, \code{touch}, \code{evict}, \code{prefetch}};
+\node[lay=orange] (lib) at (0,-2.95) {\textbf{\torchvmem} (\code{libtorchvmem.so})\\block cache; stream events mark when a block is idle};
 \node[lay=orange, minimum height=0.95cm] (be) at (0,-4.2) {};
 \node[anchor=north, font=\sffamily\bfseries\fontsize{7}{8.4}\selectfont] at (be.north) {\libvmem backend};
 \node[sub=orange, fill=white, minimum width=1.6cm] at (-2.2,-4.35) {\code{cuda}};
@@ -25,22 +25,22 @@
 % ---- driver and memory ----
 \node[lay=green] (drv) at (0,-5.6) {\textbf{CUDA driver}: VMM and UVM calls};
 \node[memv, minimum width=3.5cm, minimum height=0.5cm, font=\sffamily\fontsize{6.8}{8}\selectfont] (vram) at (-1.85,-6.6) {VRAM};
-\node[memh, minimum width=3.5cm, minimum height=0.5cm, font=\sffamily\fontsize{6.8}{8}\selectfont] (host) at (1.85,-6.6) {pinned host memory};
+\node[memh, minimum width=3.5cm, minimum height=0.5cm, font=\sffamily\fontsize{6.8}{8}\selectfont] (host) at (1.85,-6.6) {host memory};
 
 % ---- broker ----
-\node[lay=violet, minimum width=3.0cm, minimum height=1.1cm] (vmemd) at (6.0,-4.2) {\textbf{\vmemd}\\one per machine;\\VRAM and host limits};
-\node[lay=blue, minimum width=3.0cm, fill=blue!6, draw=blue!40] (oth2) at (6.15,-2.85) {};
-\node[lay=blue, minimum width=3.0cm] (oth) at (6.0,-2.95) {other \torchvmem\\or \libvmem processes};
+\node[lay=violet, minimum width=3.0cm, minimum height=1.1cm] (vmemd) at (6.9,-4.2) {\textbf{\vmemd}\\one per machine;\\VRAM and host limits};
+\node[lay=blue, minimum width=3.0cm, fill=blue!6, draw=blue!40] (oth2) at (7.05,-2.85) {};
+\node[lay=blue, minimum width=3.0cm] (oth) at (6.9,-2.95) {other \torchvmem\\or \libvmem processes};
 
 % ---- arrows ----
 \draw[arr] (prog.south -| ops) -- node[tag, right, pos=0.3] {tensor ops} (ops.north);
 \draw[arr] (ops.east) -- (pa.west);
 \draw[arr] (pa.south) -- node[tag, right] {alloc, free} (pa.south |- lib.north);
-\draw[arr] (prog.west) -- ++(-0.35,0) |- node[tag, pos=0.25, left, align=right] {hints\\(\code{ctypes})} (lib.west);
+\draw[arr] (prog.west) -- ++(-0.35,0) |- node[tag, pos=0.25, left, align=right] {\code{torchvmem.py}\\(\code{ctypes})} (lib.west);
 \draw[arr] (lib.south) -- node[tag, right] {chunks: create, move, free} (be.north);
 \draw[arr] (be.south) -- (drv.north);
 \draw[arr] (drv.south -| vram) -- (vram.north);
 \draw[arr] (drv.south -| host) -- (host.north);
-\draw[{Stealth[length=4pt]}-{Stealth[length=4pt]}, black!80] (vb.east) -- node[tag, below, align=center] {placement} (vmemd.west);
+\draw[{Stealth[length=4pt]}-{Stealth[length=4pt]}, black!80] (vb.east) -- node[tag, above, align=center, pos=0.67] {placement,\\moves} (vmemd.west);
 \draw[{Stealth[length=4pt]}-{Stealth[length=4pt]}, black!80] (oth.south) -- (vmemd.north);
 \end{tikzpicture}

@@ -4,23 +4,24 @@
 \subsection{Problem}
 \label{sec:intro-problem}
 
-We target consumer GPU machines, such as a desktop or laptop with one NVIDIA GeForce card, and small clusters built from them. We work with NVIDIA GPUs and CUDA, their programming interface. Their GPUs have little fast memory (VRAM), and the larger host memory (DRAM) sits behind a much slower PCIe link (\cref{tab:intro-hw}).
+We target consumer GPU machines, such as a desktop or laptop with one NVIDIA GeForce card. We work with NVIDIA GPUs and CUDA, their programming interface. Their GPUs have little fast memory (VRAM), and the larger host memory (DRAM) sits behind a much slower PCIe link (\cref{tab:intro-hw}).
 
 \begin{table}[!ht]
 \centering
 \footnotesize
+\caption{\textbf{Memory on consumer GPU machines.} RTX 50 desktop cards have no NVLink~\citep{nvidia_rtx5050_desktop,nvidia_rtx5090_desktop}, so they reach host memory and other GPUs over PCIe.}
+\label{tab:intro-hw}
 \begin{tabular}{@{}lll@{}}
 \toprule
  & Capacity & Bandwidth \\
 \midrule
-RTX 50 desktop VRAM~\citep{nvidia_rtx50_desktop} & 8 to \SI{32}{\giga\byte} & not listed \\
+RTX 50 desktop VRAM~\citep{nvidia_rtx5050_desktop,nvidia_rtx5090_desktop} & 8 to \SI{32}{\giga\byte} & not listed \\
 RTX 50 laptop VRAM~\citep{nvidia_rtx50_laptop} & 8 to \SI{24}{\giga\byte} & 384 to \SI{896}{\giga\byte\per\second} \\
 Our RTX 4050 Laptop: VRAM, DRAM & \SI{6}{\giga\byte}, \SI{15}{\giga\byte} & \SI{187}{\giga\byte\per\second} (measured) \\
-PCIe 4.0 x16 link~\citep{garg2021oversub} & -- & \SI{32}{\giga\byte\per\second}; \SI{13}{\giga\byte\per\second} measured on ours \\
+PCIe 4.0 x16 link~\citep{garg2021oversub} & -- & \SI{32}{\giga\byte\per\second} \\
+Our PCIe 4.0 x8 link & -- & \SI{16}{\giga\byte\per\second}; \SI{13}{\giga\byte\per\second} measured \\
 \bottomrule
 \end{tabular}
-\caption{Memory on consumer GPU machines. RTX 50 desktop cards have no NVLink~\citep{nvidia_rtx50_desktop}, so they reach host memory and other GPUs over PCIe.}
-\label{tab:intro-hw}
 \end{table}
 
 Many workloads need more memory than such a GPU has, for example a large model, a long input, or several programs sharing one GPU. CUDA then gives a program two common options, and both cost performance.
@@ -45,18 +46,19 @@ A third option is zero-copy access: a kernel reads host memory directly over the
 \includegraphics[width=\linewidth]{figures/uvm-oversub-zerocopy.png}
 \caption{Zero-copy reads of pinned host memory.}
 \end{subfigure}
-\caption{Read bandwidth of three access patterns against the oversubscription factor (data size divided by VRAM size), on an A100 GPU with a PCIe 4.0 link to an x86 host. With on-demand moves, kernels read at 4 to \SI{12}{\giga\byte\per\second}, and random access falls to almost zero once the data exceeds VRAM. With zero-copy access, they read at 17 to \SI{23}{\giga\byte\per\second} at every size, and random access holds 3 to \SI{4}{\giga\byte\per\second}. Reproduced from \citep{garg2021oversub}.}
+\caption{\textbf{On-demand moves against zero-copy reads.} Read bandwidth of three access patterns (grid-stride, block-stride and random per warp) against the oversubscription factor (data size divided by VRAM size), on an A100 GPU with a PCIe 4.0 link to an x86 host. With on-demand moves, kernels read at 4 to \SI{12}{\giga\byte\per\second}, and random access falls to almost zero once the data exceeds VRAM. With zero-copy access, they read at 17 to \SI{23}{\giga\byte\per\second} at every size, and random access holds 3 to \SI{4}{\giga\byte\per\second}. Reproduced from \citep{garg2021oversub}.}
 \label{fig:intro-oversub}
 \end{figure}
 
 Neither common option uses the machine well. Memory that lives only on the GPU wastes the host's DRAM. On-demand moves waste the link. Zero-copy access uses both, but it is slower than VRAM for data that a kernel reads many times, so it suits only part of the data. A program on its own cannot easily choose, for each piece of data, where it should live.
 
-The problem grows when several programs share one GPU. The driver then decides which data stays in VRAM for the whole GPU, and it does not know which program needs its memory most. The same holds in a small cluster, where no single GPU holds the whole working set and memory is spread across GPUs and hosts.
-
-One could change the GPU driver to make better choices. But a driver change targets one driver version, needs a port and new testing for every release, and must be installed on every machine with administrator rights.
+The problem grows when several programs share one GPU. The driver then decides which data stays in VRAM for the whole GPU, and it does not know which program needs its memory most.
+One could change the GPU driver to make better choices. But a driver change targets one driver version, needs a port and new testing for every release, and must be installed on every machine with administrator rights, which users of shared clusters often lack.
 
 \subsection{Goal}
 \label{sec:intro-goal}
+
+Our goal is to let several programs oversubscribe one GPU by virtualizing VRAM and host DRAM as a single two-tier memory, managed in userspace on the stock driver.
 
 \begin{figure}[!ht]
 \centering
@@ -95,13 +97,14 @@ One could change the GPU driver to make better choices. But a driver change targ
 % zero-copy reads
 \draw[arr, dashed] (host.south) to[bend left=18] node[below, lb] {kernels can also read host memory in place over PCIe} (vram.south);
 \end{tikzpicture}
-\caption{The goal. Several programs share one GPU. VRAM holds the data that running kernels use now and the data they will use next. Data not in use waits in host memory. Data moves between the tiers while its address stays the same, and kernels can also read host memory in place.}
+\caption{\textbf{The goal.} Several programs share one GPU. VRAM holds the data that running kernels use now and the data they will use next. Data not in use waits in host memory. Data moves between the tiers while its address stays the same, and kernels can also read host memory in place.}
 \label{fig:intro-goal}
 \end{figure}
 
-Our goal is to treat VRAM and host DRAM as one memory with two tiers, shared by several programs, as \cref{fig:intro-goal} shows. Programs can share it by taking turns, or by running at the same time. Each piece of data lives in one tier. Data that is used often should sit in VRAM, and the rest can sit in host memory, where kernels read it directly over the link. A program whose data does not fit in VRAM should slow down and keep running, never fail. We also want the whole system to run as ordinary programs and libraries, on the stock driver.
+\Cref{fig:intro-goal} shows this two-tier memory, shared by several programs. Programs can share it by taking turns, or by running at the same time. Each piece of data lives in one tier. Data that is used often should sit in VRAM, and the rest can sit in host memory, where kernels read it directly over the link. A program whose data does not fit in VRAM should slow down and keep running, never fail.
+% We also want the whole system to run as ordinary programs and libraries, on the stock driver.
 
-Recent GPUs make this possible. A program can reserve a range of GPU addresses first and decide later which physical memory backs each part of it (\cref{sec:bg-models}). The backing can be VRAM or pinned host memory, and it can change while the address stays the same. Data on the host stays reachable, so a kernel that touches it runs slower but still gives correct results.
+CUDA's Virtual Memory Management API makes this possible. A program can reserve a range of GPU addresses first and decide later which physical memory backs each part of it (\cref{sec:bg-models}). The backing can be VRAM or pinned host memory, and it can change while the address stays the same. Data on the host stays reachable, so a kernel that touches it runs slower but still gives correct results.
 
 \subsection{Path taken}
 \label{sec:intro-path}
@@ -124,16 +127,17 @@ Recent GPUs make this possible. A program can reserve a range of GPU addresses f
 We reached the current design in three stages, shown in \cref{fig:intro-path}.
 
 \begin{itemize}
-  \item We first planned a system that works under unmodified programs. It would catch their memory requests and move data between VRAM and host memory transparently (\cref{sec:transparent}). This turned out to be infeasible since the API that allows us to do this (\vmm, \cref{sec:background}), does not give us any information to detect when some memory address is ``not in use'' and does not allow us to swap VRAM and host memory atomically. Without this, we may move data while a GPU operation uses it, leading to a crash.
-  \item We then built \libvmem, a memory library that applications call directly (\cref{sec:libvmem}). A shared service, \vmemd, smartly decides the placement of data -- whether each new piece of memory goes to VRAM or host memory. It can move data only when the application explicitly says that the data is idle.
-  \item A general GPU program does not say which data a kernel will touch. A machine learning framework such as PyTorch does: it knows the inputs and outputs of each operation before the GPU runs it. We build \torchvmem that plugs \libvmem into an \textit{unmodified PyTorch program} and uses this knowledge to find opportunities for using these features (\cref{sec:torchvmem}).
+  \item We first planned to move data of unmodified programs transparently (\cref{sec:transparent}). \vmm (\cref{sec:background}) cannot tell when memory is not in use and cannot swap its backing atomically, so a move can hit a running kernel and crash it.
+  \item We then built \libvmem, a memory library that applications call directly, with a shared service, \vmemd, that places each new piece of memory in VRAM or host memory (\cref{sec:libvmem}). Data moves only when the application says it is idle.
+  \item PyTorch knows the inputs and outputs of each operation before the GPU runs it. \torchvmem plugs \libvmem into an \textit{unmodified PyTorch program} to use this knowledge (\cref{sec:torchvmem}).
 \end{itemize}
 
 \paragraph{Contributions.} This report makes the following contributions.
 
 \begin{itemize}
+  \item We measure the cost and blocking behavior of each VMM call on device and pinned host memory (\cref{sec:bg-sync}).
   \item We show that a program outside the driver cannot move GPU memory while a kernel uses it (\cref{sec:tr-flaw}).
-  \item We build a userspace memory allocator \libvmem, which places each piece of memory in VRAM or host memory, and a daemon \vmemd, which enforces VRAM and host limits across programs to ensure smart placement of data across tiers. We compare them with the other existing solutions (\cref{sec:lv-results}).
+%   \item We build a userspace memory allocator \libvmem, which places each piece of memory in VRAM or host memory, and a daemon \vmemd, which enforces VRAM and host limits across programs to ensure smart placement of data across tiers. We compare them with \code{cudaMalloc} and UVM (\cref{sec:lv-results}).
+  \item We build a userspace memory allocator \libvmem, which places each piece of memory in VRAM or host memory, and a daemon \vmemd, which enforces VRAM and host limits across programs. We compare them with \code{cudaMalloc} and UVM (\cref{sec:lv-results}).
   \item We build \torchvmem, which runs an unmodified PyTorch program on \libvmem through PyTorch's public extension points (\cref{sec:torchvmem}).
-  \item As background, we present studies of various memory allocation APIs provided by CUDA (\cref{sec:background}), ideas used to solve this problem in prior works (\cref{sec:related}) and related topics (PyTorch's caching allocator, true compute sharing via MPS).
 \end{itemize}

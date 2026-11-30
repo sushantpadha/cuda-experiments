@@ -4,7 +4,7 @@
 \subsection{Idea}
 \label{sec:tr-idea}
 
-Our first design was inspired from Nixie and wanted it to work at smaller time granularity. Nixie moves the memory of unmodified applications between VRAM and host memory, but it shares the GPU in time, one process after another~\citep{xu2026nixie}. We wanted several applications to mutiplex at once, each with part of its memory in VRAM and the rest in pinned host memory. A manager would decide where each chunk lives, and the driver would schedule the kernels of all applications together under MPS.
+Our first design was inspired by Nixie, at a finer time granularity. Nixie moves the memory of unmodified applications between VRAM and host memory, but it shares the GPU in time, one process after another~\citep{xu2026nixie}. We wanted several applications to multiplex at once, each with part of its memory in VRAM and the rest in pinned host memory. A manager would decide where each chunk lives, and the driver would schedule the kernels of all applications together under MPS.
 
 The planned mechanism had three parts. A shim, loaded into each application with \code{LD\_PRELOAD}, would intercept \code{cudaMalloc} and \code{cudaFree}. Each allocation would get a VMM range backed by chunks in VRAM or in pinned host memory (\cref{sec:bg-models}). The manager would then remap chunks between the two while the applications run, keeping each virtual address fixed so the application never sees a move.
 
@@ -18,6 +18,8 @@ The primitives are a per-process C++ wrapper around the VMM driver calls. Every 
 \begin{table}[h]
 \centering
 \small
+\caption{The primitives and the VMM driver calls behind them.}
+\label{tab:tr-prims}
 \begin{tabular}{@{}lp{0.42\linewidth}p{0.32\linewidth}@{}}
 \toprule
 Primitive & Driver calls & Effect \\
@@ -31,32 +33,21 @@ Primitive & Driver calls & Effect \\
 \code{free(va)} & \code{cuMemAddressFree} & frees an empty reservation \\
 \bottomrule
 \end{tabular}
-\caption{The primitives and the VMM driver calls behind them.}
-\label{tab:tr-prims}
 \end{table}
 
-\Cref{fig:tr-flow} shows the driver calls behind each primitive, and the layers each call reaches. \Cref{fig:tr-uvm} shows UVM for contrast~\citep{allen2021uvm}. There, a GPU access to a page that is not resident raises a fault. The GMMU writes the fault into a buffer on the GPU and interrupts the host, and the UVM driver migrates the page through the copy engines and replays the access. With VMM, no fault is raised and the driver is not on the access path.
+\Cref{fig:tr-flow} shows the driver calls behind each primitive, and the layers each call reaches. Unlike UVM (\cref{fig:bg-uvm}), VMM raises no fault, and the driver is not on the access path.
 
 \begin{figure}[!ht]
 \centering
 \resizebox{\linewidth}{!}{\input{figures/vmm-flow.tex}}
-\caption{The VMM calls of the first design. Rows are layers, from our code down to host memory, and columns are three mechanisms; \cref{sec:tr-flaw} covers remap. Numbers give the order of the calls within a column. The work shown in the kernel driver is our model of what each call does, not taken from the driver source.}
+\caption{\textbf{The VMM calls of the first design.} Rows are layers, from our code down to host memory, and columns are three mechanisms: reserve, map a chunk, and a GPU read of a host chunk; \cref{sec:tr-flaw} covers remap. Numbers give the order of the calls within a column. The work shown in the kernel driver is our model of what each call does, not taken from the driver source.}
 \label{fig:tr-flow}
-\end{figure}
-
-\begin{figure}[!ht]
-\centering
-\includegraphics[width=0.6\linewidth]{figures/uvm-architecture.png}
-\caption{The UVM architecture. The UVM driver runs on the host and services the faults that the GMMU writes into the fault buffer on the GPU. Reproduced from Figure 2 of \citep{allen2021uvm}.}
-\label{fig:tr-uvm}
 \end{figure}
 
 \subsection{Testing the primitives}
 \label{sec:tr-test}
 
-We tested the primitives with action files. An action file (\code{.vm}) is a short script with one primitive call per line. Two extra calls, \code{fill} and \code{check}, write a known pattern into a chunk with a kernel and verify it. A small program, the action runner, first checks the whole file for syntax errors and unknown names. It then runs the lines in order in one process and logs whether each line succeeded.
-
-We wrote the action files by hand. \Cref{lst:tr-vm} shows one of them. It moves a chunk to host memory and back, and checks the data after each move. A second file also covers misuse, such as mapping a chunk twice or releasing a mapped chunk, and marks the lines that must fail. In both files, exactly the marked lines failed. These tests run each call alone, while no kernel uses the chunk.
+We tested the primitives with hand-written action files (\code{.vm}): short scripts with one primitive call per line, plus \code{fill} and \code{check}, which write a known pattern into a chunk and verify it. A small runner executes the lines in order. \Cref{lst:tr-vm} moves a chunk to host memory and back and checks the data after each move. A second file covers misuse, such as mapping a chunk twice, and marks the lines that must fail. In both files, exactly the marked lines failed. These tests run each call alone, while no kernel uses the chunk.
 
 \begin{minipage}{\linewidth}
 \begin{lstlisting}[
@@ -89,7 +80,7 @@ free(r)
 \begin{figure}[!ht]
 \centering
 \resizebox{\linewidth}{!}{\input{figures/vmm-remap.tex}}
-\caption{\code{remap(c, Host)}: moving a mapped chunk from VRAM to host memory under the same address. Columns are the steps in order, and the bold line above each column states its intent. The page-table row shows the entries of \code{va} and of the scratch range \code{s} after each step. The work shown in the kernel driver is our model of what each call does.}
+\caption{\textbf{\code{remap(c, Host)}: moving a mapped chunk from VRAM to host memory under the same address.} Columns are the steps in order, and the bold line above each column states its intent. The page-table row shows the entries of \code{va} and of the scratch range \code{s} after each step.}
 \label{fig:tr-remap}
 \end{figure}
 
@@ -97,7 +88,7 @@ A transparent manager must move chunks while the application's kernels run, beca
 
 We ran 20 trials, and \textbf{all 20 crashed with an illegal memory} access during the first remap. The same kernel without remaps finished with correct data in all three control runs. For each crash, the driver logged a GPU page fault on a write by the kernel.
 
-The cause is that \textbf{\code{remap} is not atomic}. Between the unmap and the new map (steps 4 and 5), the chunk's address has no backing. VMM has no handler for a fault on such an address, so the kernel's next access ends the context. \Cref{fig:tr-race} shows this window. A write that lands after the copy (step 3) would also be lost, but our trials crashed before they could reach that case.
+The cause is that \textbf{\code{remap} is not atomic}. Between the unmap and the new map (steps 4 and 5), the chunk's address has no backing. The new memory cannot be mapped first, because \code{cuMemMap} fails on an address that is already mapped. VMM has no handler for a fault on such an address, so the kernel's next access ends the context. \Cref{fig:tr-race} shows this window. A write that lands after the copy (step 3) would also be lost, but our trials crashed before they could reach that case.
 
 \begin{figure}[!ht]
 \centering
@@ -120,16 +111,16 @@ The cause is that \textbf{\code{remap} is not atomic}. Between the unmap and the
 \node[blue, align=right, anchor=east] at (3.3,-0.75) {after the copy:\\writes are lost};
 \node[red] at (7.6,1.2) {$\times$ fault};
 \end{tikzpicture}
-\caption{Remapping a chunk while a kernel uses it. From the start of the unmap until set access finishes, the address has no backing, and any access crashes the context.}
+\caption{\textbf{Remapping a chunk while a kernel uses it.} From the start of the unmap until set access finishes, the address has no backing, and any access crashes the context.}
 \label{fig:tr-race}
 \end{figure}
 
-An operating system handles the same situation with page faults (\cref{sec:bg-os}): a thread that touches an evicted page waits until the page is back. VMM offers no such handler, and we found no access bits that would show which chunks are idle. In userspace, therefore, a chunk can be remapped safely only when no queued kernel can use it. \textbf{A transparent manager cannot know catch page faults!} Hence we dropped live remap and the \code{LD\_PRELOAD} shim. The later designs move a chunk only when the program asks for it (\cref{sec:libvmem,sec:torchvmem}) or by using appropriate semantic context.
+An operating system handles the same situation with page faults (\cref{sec:bg-os}): a thread that touches an evicted page waits until the page is back. VMM offers no such handler, and we found no access bits that would show which chunks are idle. In userspace, therefore, a chunk can be remapped safely only when no queued kernel can use it. \textbf{A transparent manager cannot catch page faults, so it never knows when a chunk is safe to move.} Intercepting kernel launches, as Nixie does, does not fix this: a kernel can reach buffers through pointers stored in GPU memory, which its launch arguments do not show, so a safe move would have to stop the whole process, which returns to Nixie's time sharing. Hence we dropped live remap and the \code{LD\_PRELOAD} shim. The later designs move a chunk only when the program asks for it (\cref{sec:libvmem,sec:torchvmem}) or by using appropriate semantic context.
 
 
 \subsection{Why not modify the driver}
 \label{sec:tr-driver}
 
-A change to the kernel driver could add the missing fault handling. We did not take this path for two reasons. First, a driver patch targets one driver version, so it needs a port and new testing for every release. Second, it must be installed on every machine with administrator rights, which users of shared clusters often lack. We wanted a design that runs on the stock driver.
+A change to the kernel driver could add the missing fault handling, but a driver patch is costly to port and to install (\cref{sec:intro-problem}). We wanted a design that runs on the stock driver.
 
-One recent system does change the driver: MSched extends the GPU driver with interfaces to set the eviction order, migrate pages between VRAM and host memory, and report page faults, and uses them to load the working set of the next task before a context switch~\citep{shen2025msched}.
+MSched takes this path (\cref{sec:related})~\citep{shen2025msched}.
