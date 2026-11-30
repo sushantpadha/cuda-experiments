@@ -14,16 +14,7 @@ The two standard options do not fit several processes that share one GPU.
 With \code{cudaMalloc}, the next allocation fails once VRAM is full. With
 UVM, every process keeps running, but the driver decides for the whole device
 which pages stay in VRAM, and the application can only give advisory hints.
-We want a middle ground with four properties:
-
-\begin{itemize}
-  \item each process keeps fast device memory while there is room;
-  \item a process that finds the device full gets host memory and runs
-    slower, instead of failing;
-  \item memory moves only when the application says a buffer is idle;
-  \item one component sees the memory use of every process and enforces
-    limits on it.
-\end{itemize}
+\libvmem targets goals 1, 2, 5 and 6 of \cref{tab:survey-goals}.
 
 \subsection{Design}
 \label{sec:lv-design}
@@ -240,46 +231,51 @@ running, the backend works alone. It places chunks on the device until
 \code{cuMemCreate} fails, then on the host, and it carries out every move. It
 reports all its live chunks to the broker when it reconnects.
 
-\subsection{Results}
+\subsection{Evaluation}
 \label{sec:lv-results}
 
-\paragraph{Setup.} We ran every test on one laptop:
+\paragraph{Overview.} In the evaluation we resolve three questions. Do all programs
+finish with correct results when together they need more memory than the VRAM
+(goals 1 and 2 in \cref{tab:survey-goals})? How does their run time compare
+with UVM? How much pinned host memory does spilling cost, and can \vmemd cap
+it (goal 5)? The answers depend on how a program uses memory (goal 4). For a
+program that reuses its data, efficient placement matters more; and for a program that streams
+data larger than the VRAM, moving data at the right time matters more.
+We test both patterns, alone and together.
+
+\paragraph{Setup.} All tests ran on the laptop described in
+\cref{app:setup}, with \SI{6141}{\mebi\byte} of VRAM. Four processes ran at
+once without MPS, so their kernels took turns on the GPU. Each configuration
+ran 5 times in a rotated order, and we report the median.
+
+We compare five configurations: \code{cuda} (\code{cudaMalloc}), \code{raw}
+(\code{cudaMallocManaged} without hints), \code{uvm} (managed memory, each hint
+issued as \code{cudaMemPrefetchAsync}), \code{vmem} local (the \code{vmem}
+backend without a broker), and \code{vmem} + \vmemd. The broker's limits are
+\SI{5400}{\mebi\byte} of VRAM and \SI{3000}{\mebi\byte} of pinned host
+memory, and it counts \SI{100}{\mebi\byte} of VRAM for each process's CUDA
+context.
+
+\paragraph{Workloads.} We wrote three workloads. Each process checks its
+results against a computation on the host. Every workload exceeds the VRAM
+once the CUDA contexts are counted (\cref{sec:lv-impl}).
 
 \begin{itemize}
-  \item GPU: NVIDIA GeForce RTX 4050 Laptop GPU, compute capability 8.9,
-    20 SMs, \SI{6141}{\mebi\byte} of VRAM, PCIe 4.0 x8;
-  \item CPU: AMD Ryzen 7 7840HS, 16 threads, with \SI{15}{\giga\byte} of DRAM;
-  \item software: Ubuntu 24.04, CUDA 13.0, NVIDIA driver 580.
+  \item GEMM models a program with a fixed footprint. Each process allocates
+    three square float matrices once, multiplies them and gives no hints. With
+    $n$ from 8192 to 14336, the four processes hold \SI{6048}{\mebi\byte}.
+    Data placed in host memory is read by kernels over PCIe.
+  \item Image models a program that streams data larger than the VRAM. Each
+    process applies a $3 \times 3$ sharpen filter to six images of 160 to
+    \SI{352}{\mebi\byte} (\SI{6144}{\mebi\byte} in all) in two passes. It
+    prefetches each image before the filter and evicts it after.
+  \item Mix runs two GEMM and two image processes together
+    (\SI{5952}{\mebi\byte}), so both patterns share the device.
 \end{itemize}
-
-We ran four processes at once without MPS, so their kernels took turns on the
-GPU. The machine was otherwise idle, with swap off and the GPU clock locked at
-\SI{1800}{\mega\hertz}. Each configuration ran 5 times, in a rotated order and
-from a cool GPU, and we report the median. We used three workloads, all written for
-this project, and each process checks its own results against a computation
-on the host.
-
-\begin{itemize}
-  \item GEMM: each process multiplies two square float matrices once, with
-    $n$ from 8192 to 14336. The four processes hold \SI{6048}{\mebi\byte} in
-    all and give no hints.
-  \item Image: each process applies a $3 \times 3$ sharpen filter to six images
-    of 160 to \SI{352}{\mebi\byte}, \SI{6144}{\mebi\byte} in all, in two
-    passes. It prefetches each image before the filter and evicts it after.
-  \item Mix: two GEMM processes and two image processes run together.
-\end{itemize}
-
-We compare five configurations. \code{cuda} uses \code{cudaMalloc}.
-\code{raw} uses \code{cudaMallocManaged} with no hints. \code{uvm} uses
-managed memory and turns each hint into \code{cudaMemPrefetchAsync}.
-\code{vmem} local uses the \code{vmem} backend without a broker. \code{vmem} +
-\vmemd adds the broker, with limits of \SI{5400}{\mebi\byte} of VRAM and
-\SI{3000}{\mebi\byte} of pinned host memory. \Cref{tab:lv-times} gives the
-time of each configuration. It covers the whole run, including process start-up.
 
 \begin{table}[h]
 \centering
-\caption{Time for four processes to finish each workload. Median of 5 runs; the range follows where runs differed by \SI{0.1}{\second} or more.}
+\caption{Time for four processes to finish each workload, including process start-up. Median of 5 runs; the range is given where runs differed by \SI{0.1}{\second} or more.}
 \label{tab:lv-times}
 \begin{tabular}{@{}lrrr@{}}
 \toprule
@@ -303,36 +299,59 @@ hints that moved data in each \code{vmem} run.}
 \label{fig:lv-image}
 \end{figure}
 
-In our experiments we observed the following.
+\paragraph{Results.} \Cref{tab:lv-times} gives the run times. In our
+experiments we observed the following.
 
-\TODO {Add Justifications}
 \begin{itemize}
-  \item Every workload needs more than the VRAM, so \code{cuda} ran out of
-    memory in all three. Every other configuration finished, and every
-    process passed its result checks.
-  \item In the image workload, both \code{vmem} configurations finished
-    first. \code{vmem} + \vmemd took \SI{3.1}{\second}, 2.8 times faster than
-    \code{uvm} at \SI{8.8}{\second}.
-  \item Spilling costs pinned host memory, which the OS cannot swap out. In
-    the image workload, peak DRAM use of \code{vmem} local rose by
-    \SI{6917}{\mebi\byte} (median; \cref{fig:lv-image} shows one run). The
-    broker held it to \SI{3347}{\mebi\byte}.
-  \item The broker reached its host limit and refused evictions in the
-    image workload (median 29, range 27 to 30). Those images stayed on the
-    device, and 22 later prefetches found their image already there. Only 69
-    hints moved data, against 120 in \code{vmem} local. We think these saved copies make the
-    broker run the faster of the two.
-  \item In the GEMM workload, which gives no hints, all configurations took
-    about \SI{21}{\second}. \code{vmem} placed the matrices that did not fit
-    in host memory, and this cost no time here.
-  \item In the mix workload, \code{vmem} took about \SI{8.5}{\second}, and
-    \code{uvm} and \code{raw} took about \SI{13}{\second}. The hints did not
-    help UVM in this workload. We have not found out why.
-  \item In every run with \vmemd, the broker's counts returned to zero when
-    the processes exited.
+  \item \code{cuda} ran out of memory in all three workloads. Every other
+    configuration finished, and every process passed its result checks.
+  \item \textbf{image workload:} \code{vmem} + \vmemd took \SI{3.1}{\second},
+    2.8 times faster than \code{uvm} (\SI{8.8}{\second}). \code{raw} took
+    \SI{13.0}{\second}: without hints, the driver moves each image in on page
+    faults while the filter runs, whereas \code{uvm} moves it beforehand.
+  \item \textbf{GEMM workload:} (no hints) all configurations took
+    about \SI{21}{\second}. Placing part of the matrices in host memory cost
+    no measurable time.
+  \item \textbf{mix workload:} both \code{vmem} configurations took about
+    \SI{8.5}{\second}, against about \SI{13}{\second} for \code{uvm} and
+    \code{raw}. Hints did not speed up UVM here.
+  \item \textbf{Pinned host memory costs:} In
+    the image workload, peak DRAM of \code{vmem} local rose by
+    \SI{6917}{\mebi\byte}, and \vmemd held it to \SI{3347}{\mebi\byte}
+    (\cref{fig:lv-image}). This is above the \SI{3000}{\mebi\byte} host
+    limit because peak DRAM is measured from the free memory of the whole
+    machine. The excess, about \SI{350}{\mebi\byte}, is host memory that the
+    broker does not count, mainly the CUDA runtime of each process.
+  \item \textbf{Eviction hints:} At its host limit, \textbf{\vmemd refused 29 evictions} (range 27 to 30) in
+    the image workload. Those images stayed on the device, 22 later
+    prefetches found them already there, and only 69 hints moved data,
+    against 120 in \code{vmem} local. \textbf{We think these saved copies make
+    \vmemd faster than local mode.}
 \end{itemize}
 
-\Cref{sec:limitations} lists the limits of this setup.
+\textbf{Why host placement cost no time in GEMM.} First, GEMM barely exceeds the VRAM. Its matrices take
+\SI{6048}{\mebi\byte}, and about \SI{90}{\mebi\byte} per CUDA context the
+four processes need about \SI{6.4}{\giga\byte} against the
+\SI{6141}{\mebi\byte} of VRAM. Second, only output matrices went to host
+memory because each process allocates A, B and C in that order, so the broker placed some processes' C in host
+memory (about \SI{1.2}{\giga\byte} in all). The kernel writes each element of C only once which accounts for roughly
+\SI{0.1}{\second} of a \SI{21}{\second} run.
+
+\textbf{Justifying gap between UVM and \code{vmem}.} Nixie
+reports that on a fault, the UVM driver evicts a page before it fetches the
+needed one, which leaves half of the PCIe bandwidth unused
+\citep{xu2026nixie}. The driver source also states that after data moves to
+the GPU, its host page may stay allocated as a cache
+\citep{nvidia_open_gpu_modules}, so the host memory of \code{uvm} need not
+shrink eagerly. This requires further investigation to confirm (see \cref{sec:next-uvm}).
+
+\paragraph{Summary.} Every configuration except \code{cuda} ran all three
+workloads to completion with correct results. On the streaming workload,
+\code{vmem} + \vmemd was 2.8 times faster than \code{uvm} and used about half
+the host memory of local mode. On the fixed-footprint workload, placement in
+host memory cost no time. \Cref{sec:limitations} lists the limits of this
+setup.
+
 
 \subsection{What the broker cannot see}
 \label{sec:lv-gap}

@@ -11,6 +11,7 @@ Current stage (from 2026-11-16, about 1.5 months in total): PyTorch integration 
 1A primitives done; 1B `libvmem` + `vmemd` done and on hold.
 
 - [~] 1Biv Repeat each four-process test 5 times, report median and range (libvmem/tests/RESULTS.md)
+- [ ] 1Bix Find why `vmemd` beats local mode in the image test (report 5.4): host pool on, sweep the host limit (none to 1500 MiB) against moves and time; a local control that evicts only when VRAM is short; per-worker VRAM/4 quotas as an option (needs a config key)
 
 ## 6. PyTorch integration (torch-vmem)
 

@@ -1,0 +1,17 @@
+\appendix
+\section{Experimental setup}
+\label{app:setup}
+
+All experiments ran on one laptop:
+
+\begin{itemize}
+  \item GPU: NVIDIA GeForce RTX 4050 Laptop GPU, compute capability 8.9,
+    20 SMs, \SI{6141}{\mebi\byte} of VRAM, PCIe 4.0 x8;
+  \item CPU: AMD Ryzen 7 7840HS, 16 threads, with \SI{15}{\giga\byte} of DRAM;
+  \item software: Ubuntu 24.04, CUDA 13.0, NVIDIA driver 580.
+\end{itemize}
+
+For every run we stopped the desktop, turned swap off and locked the GPU clock
+at \SI{1800}{\mega\hertz}, so the machine was otherwise idle. Peak DRAM is the
+largest drop in available host memory during a run. It covers the whole
+machine, including pinned memory.

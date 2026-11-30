@@ -1,11 +1,11 @@
 \section{Conclusion}
 \label{sec:conclusion}
 
-We set out to treat VRAM and pinned host memory as one two-tier memory on consumer GPUs, in userspace and on the stock driver. We found the following.
+We set out to use VRAM and pinned host memory as one memory with two tiers on consumer GPUs, without changing the driver. We found the following.
 
 \begin{itemize}
-  \item Memory cannot be moved behind a program's back. Without a fault handler or access bits, userspace never learns when a kernel has finished with its data, and a remap under a running kernel crashed it in 20 of 20 trials (\cref{sec:tr-flaw}).
-  \item Once the program says when its data is idle, moves are safe. In \libvmem + \vmemd benchmarks, we kept four processes running past VRAM within global limits, and finished an image workload 2.8$\times$ faster than UVM with the same hints (\cref{sec:lv-results}).
-  \item The same mechanism works inside an unmodified PyTorch program. \torchvmem ran an \SI{8}{\gibi\byte} model forward-pass within 1\% of hand-written offload in PyTorch, with 40\% less host memory than UVM, and added no measurable time when the model fit in VRAM (\cref{sec:tv-eval}).
-  \item The hints are still placed by hand. \Cref{sec:next} describes how \torchvmem can take them from PyTorch itself and move memory without blocking.
+  \item A program outside the driver cannot safely move memory that a kernel is using. VMM has no fault handler and no access bits, so a program cannot tell when a kernel is done with its data. When we remapped a buffer under a running kernel, the kernel crashed in 20 of 20 trials (\cref{sec:tr-flaw}).
+  \item Moves are safe once the program says which data is idle. With \libvmem and \vmemd, four processes kept running when together they needed more than the VRAM, and they stayed within the broker's limits. In the image workload, they finished 2.8$\times$ faster than UVM given the same hints (\cref{sec:lv-results}).
+  \item The same idea works inside PyTorch, with no change to PyTorch itself. With moves placed by hand, \torchvmem ran the forward pass of an \SI{8}{\gibi\byte} model within 1\% of hand-written offload and used 40\% less host memory than UVM. When the model fit in VRAM, it added no measurable time (\cref{sec:tv-eval}).
+  \item The program still places every move by hand. \Cref{sec:next} describes how \torchvmem can get this information from PyTorch and move memory without blocking.
 \end{itemize}

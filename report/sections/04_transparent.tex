@@ -84,13 +84,13 @@ free(r)
 \end{lstlisting}
 \end{minipage}
 
-\subsubsection{Remapping under a running kernel}
+\subsubsection{Failure: Remapping under a running kernel}
 
 A transparent manager must move chunks while the application's kernels run, because it cannot know when the application is idle. We tested this case directly. A kernel adds 1 to every word of a \SI{64}{\mebi\byte} device chunk, 2000 times, and while it runs the host remaps the chunk to host memory and back.
 
-We ran 20 trials, and all 20 crashed with an illegal memory access during the first remap. The same kernel without remaps finished with correct data in all three control runs. For each crash, the driver logged a GPU page fault on a write by the kernel.
+We ran 20 trials, and \textbf{all 20 crashed with an illegal memory} access during the first remap. The same kernel without remaps finished with correct data in all three control runs. For each crash, the driver logged a GPU page fault on a write by the kernel.
 
-The cause is that \code{remap} is not atomic. Between the unmap and the new map (lines 4 and 5 of \cref{alg:tr-remap}), the chunk's address has no backing. VMM has no handler for a fault on such an address, so the kernel's next access ends the context. \Cref{fig:tr-race} shows this window. A write that lands after the copy (line 3) would also be lost, but our trials crashed before they could reach that case.
+The cause is that \textbf{\code{remap} is not atomic}. Between the unmap and the new map (lines 4 and 5 of \cref{alg:tr-remap}), the chunk's address has no backing. VMM has no handler for a fault on such an address, so the kernel's next access ends the context. \Cref{fig:tr-race} shows this window. A write that lands after the copy (line 3) would also be lost, but our trials crashed before they could reach that case.
 
 \begin{figure}[!ht]
 \centering
@@ -117,7 +117,7 @@ The cause is that \code{remap} is not atomic. Between the unmap and the new map 
 \label{fig:tr-race}
 \end{figure}
 
-An operating system handles the same situation with page faults (\cref{sec:bg-os}): a thread that touches an evicted page waits until the page is back. VMM offers no such handler, and we found no access bits that would show which chunks are idle. In userspace, therefore, a chunk can be remapped safely only when no queued kernel can use it. A transparent manager cannot know when that is, so we dropped live remap and the \code{LD\_PRELOAD} shim. The later designs move a chunk only when the program asks for it (\cref{sec:libvmem,sec:torchvmem}).
+An operating system handles the same situation with page faults (\cref{sec:bg-os}): a thread that touches an evicted page waits until the page is back. VMM offers no such handler, and we found no access bits that would show which chunks are idle. In userspace, therefore, a chunk can be remapped safely only when no queued kernel can use it. \textbf{A transparent manager cannot know catch page faults!} Hence we dropped live remap and the \code{LD\_PRELOAD} shim. The later designs move a chunk only when the program asks for it (\cref{sec:libvmem,sec:torchvmem}) or by using appropriate semantic context.
 
 
 \subsection{Why not modify the driver}

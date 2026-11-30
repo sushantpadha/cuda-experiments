@@ -71,6 +71,15 @@ UVM reduces the work of the programmer. Before UVM, every pair of host and devic
 
 VMM serves programs that already know where their memory should go. The CUDA Programming Guide motivates the API with a limit of the classic model~\citep{cuda_programming_guide}. \code{cudaEnablePeerAccess} maps all past and future allocations of a process to a peer device, so sharing a few buffers adds mapping cost to every allocation the process makes. With VMM, the program maps each buffer and sets access for each device explicitly.
 
+Two NVIDIA blog posts compare these APIs in practice. The post that introduced VMM~\citep{perry2020vmm} grows a buffer step by step with each API (\cref{fig:bg-vmm-grow}). VMM maps new memory behind the old range without a copy, so its cost per grow stays below \SI{1.5}{\milli\second} up to a \SI{1}{\gibi\byte} grow, while the other two pass \SI{4}{\milli\second} by \SI{128}{\mebi\byte}. A later post on oversubscription~\citep{garg2021oversub} finds that once the data exceeds VRAM, UVM's on-demand moves read much slower than zero-copy reads of pinned host memory (\cref{fig:intro-oversub}).
+
+\begin{figure}[!ht]
+\centering
+\includegraphics[width=0.6\linewidth]{figures/vmm-grow.png}
+\caption{Host time per grow of a buffer whose size doubles, with \code{cudaMalloc} (\code{cuMemAlloc}), UVM (\code{cuMemAllocManaged}) and VMM (\code{cuMemMap}), with no address range reserved in advance. Reproduced from \citep{perry2020vmm}.}
+\label{fig:bg-vmm-grow}
+\end{figure}
+
 \subsection{Cost and blocking of each call}
 \label{sec:bg-sync}
 
@@ -137,12 +146,6 @@ Device set access and unmap also sometimes stalled for about \SI{2}{\milli\secon
 \subsection{Feature sets and typical uses}
 \label{sec:bg-features}
 
-\subsubsection{Representative workloads}
-
-UVM suits workloads with irregular, data-dependent access, where a hand-written copy schedule is impractical. Examples are graph algorithms such as breadth-first search or PageRank on large graphs, out-of-core algorithms whose working set is larger than device memory, and early kernel development, where correctness matters more than placement.
-
-VMM suits workloads that know where their memory should go. Examples are allocators that grow a buffer in place without copying, key-value cache managers in large language model inference, and multi-GPU communication libraries such as NCCL and NVSHMEM, which share chosen buffers across devices. PyTorch's \code{expandable\_segments} allocator (\cref{sec:bg-pytorch}) and GMLake~\citep{guo2024gmlake} build on VMM to cut fragmentation.
-
 \subsubsection{UVM and VMM compared}
 
 \Cref{tab:bg-uvm-vmm} compares the two mechanisms row by row. We take the UVM rows from the CUDA Programming Guide~\citep{cuda_programming_guide} and the VMM rows from the same guide and our runs.
@@ -177,8 +180,19 @@ Four differences matter for this project.
   \item VMM has no fault handler. In our experiments, a kernel that read a range after \code{cuMemUnmap} crashed. UVM is built around a fault handler. A library on VMM must therefore keep every range mapped while a kernel may use it.
 \end{itemize}
 
-\subsection{PyTorch's caching allocator and expandable segments}
+\subsubsection{Representative workloads}
+
+UVM suits workloads with irregular, data-dependent access, where a hand-written copy schedule is impractical. Examples are graph algorithms such as breadth-first search or PageRank on large graphs, out-of-core algorithms whose working set is larger than device memory, and early kernel development, where correctness matters more than placement.
+
+VMM suits workloads that know where their memory should go. Examples are allocators that grow a buffer in place without copying, key-value cache managers in large language model inference, and multi-GPU communication libraries such as NCCL and NVSHMEM, which share chosen buffers across devices. PyTorch's \code{expandable\_segments} allocator (\cref{sec:bg-pytorch}) and GMLake~\citep{guo2024gmlake} build on VMM to cut fragmentation.
+
+
+\subsection{The shift from \code{cudaMalloc} and UVM to VMM}
 \label{sec:bg-pytorch}
+
+Several recent systems have moved from \code{cudaMalloc} or UVM to VMM. They use it for two primary features. The first is to change the physical backing memory behind an address range without a copy. The second is to gain finer control over memory residency without relying on the driver (which lacks semantics) or modifying it (cumbersome). This subsection describes four of them.
+
+\paragraph{PyTorch's expandable segments.}
 
 \begin{figure}[!ht]
 \centering
@@ -209,17 +223,25 @@ Four differences matter for this project.
 PyTorch keeps freed GPU memory in a caching allocator and reuses it for later tensors. The allocator gets memory from CUDA in segments and splits each segment into blocks. A request takes a free block that is large enough and splits off the rest. When a block is freed, it merges with free neighbors in the same segment. Blocks in different segments cannot merge, because the segments sit at unrelated addresses. \Cref{fig:bg-pytorch} shows the effect: two free \SI{16}{\mebi\byte} blocks in two segments cannot serve a \SI{32}{\mebi\byte} request. Requests of up to \SI{1}{\mebi\byte} come from a separate pool of small blocks.
 % (\code{kSmallSize} in the PyTorch source)
 
-The \code{expandable\_segments} option changes how segments are made~\citep{pytorch_cuda_semantics}. The allocator reserves one large virtual range with \code{cuMemAddressReserve} and maps physical pages into it on demand with \code{cuMemCreate} and \code{cuMemMap}. A segment can then grow at its end, and freed blocks merge across old split boundaries. The documentation marks the option as experimental and off by default~\citep{pytorch_cuda_semantics}. We confirmed this default for PyTorch 2.14 (see \code{c10/core/AllocatorConfig.h}).
+The \code{expandable\_segments} option changes how segments are made~\citep{pytorch_cuda_semantics}. The allocator reserves one large virtual range with \code{cuMemAddressReserve} and maps physical pages into it on demand with \code{cuMemCreate} and \code{cuMemMap}. A segment can then grow at its end, and freed blocks merge across old split boundaries. The documentation marks the option as experimental and off by default~\citep{pytorch_cuda_semantics}. We confirmed this default for PyTorch 2.14 (see \code{c10/core/AllocatorConfig.h}). We took the idea of a PyTorch allocator built on VMM from this option for \torchvmem (\cref{sec:torchvmem}).
 % We confirmed the default in the source of the PyTorch 2.14 release we use (\code{use\_expandable\_segments\_} is \code{false} in \code{c10/core/AllocatorConfig.h}).
+
+\paragraph{GMLake.} GMLake targets the same fragmentation in large-scale training, where recomputation, offloading and low-rank adaptation make many irregular allocations~\citep{guo2024gmlake}. It uses VMM to stitch free physical blocks that are not adjacent into one virtual range, so that they can serve one large request.
+
+\paragraph{Nixie.} Nixie shares a consumer GPU in time between applications whose working sets each nearly fill VRAM~\citep{xu2026nixie}. Its authors find that UVM thrashes when several such applications are active. Nixie uses VMM to keep each application's addresses while it changes the memory behind them (\cref{sec:survey-va}).
+
+\paragraph{Prism.} Prism serves many large language models on shared GPUs~\citep{yu2026prism}. Its library, kvcached, uses VMM to map memory into each model's address range on demand. Prism can then take memory back from idle models and give it to busy ones (\cref{sec:survey-balloon}).
 
 \subsection{Compute sharing: MPS and green contexts}
 \label{sec:bg-mps}
 
 Without the Multi-Process Service (MPS), the GPU time-slices between the contexts of different processes, and work from different contexts cannot run at the same time~\citep{nvidia_mps}. With MPS, kernels from different processes run on the GPU at once~\citep{nvidia_mps}. Green contexts split the SMs of a GPU between parts of one process~\citep{cuda_programming_guide}. In our experiments, VMM device memory, host memory, remap and handle export all worked under MPS.
 
-\subsection{How an operating system swaps pages}
+\subsection{Operating-system paging as a model}
 \label{sec:bg-os}
 
-An operating system runs programs whose memory is larger than physical memory by moving pages to disk~\citep{ostep}. Each page-table entry has a present bit. To evict a page, the OS writes the page to swap space, if needed, and clears its present bit. The OS also removes the old translation from the TLB, so the CPU cannot keep using it. The next access to the page raises a page fault, and the OS reads the page back.
+Placing data across VRAM and host memory is a two-tier memory problem, like the ones that CPU caches and operating-system paging solve. A CPU cache is run by hardware, which sees every access. An operating system sees less, and we have even less control than it does, so paging is the closer model for our designs.
 
-To pick which pages to evict, the hardware sets a use bit (also called the reference bit) when a page is accessed, and a dirty bit when it is written~\citep{ostep}. The OS clears use bits from time to time. A page whose use bit stays clear is idle and a good victim. A page whose dirty bit is clear already matches its copy on disk, so the OS can drop it without writing it back. We found no way to read such bits for VMM ranges, which is why the designs in later sections ask the program for this information.
+To evict a page, the OS writes it to swap space if needed, clears its present bit in the page table and removes its translation from the TLB~\citep{ostep}. The next access raises a page fault, and the OS reads the page back. To choose which pages to evict, the OS reads two bits that the hardware sets: the use bit on each access and the dirty bit on each write~\citep{ostep}. A page whose use bit stays clear is idle, and a page whose dirty bit is clear can be dropped without a write-back.
+
+VMM ranges have no page faults and no such bits that we could find. Our designs therefore ask the program for this information.

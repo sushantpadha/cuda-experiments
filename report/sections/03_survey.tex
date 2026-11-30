@@ -132,10 +132,8 @@ We apply it in two ways. In \libvmem, the application passes this knowledge as e
 Nixie moves the memory of an application only after the application has stopped.
 Before a switch, the shim blocks new kernel launches and waits for the outstanding kernels to finish, and only then do the migrations start \citep{xu2026nixie}.
 Prism frees memory only after the requests that use it have finished \citep{yu2026prism}.
-Moving memory under a running kernel is unsafe.
-In our experiments, remapping a buffer while a kernel wrote to it crashed the kernel in 20 of 20 trials (\cref{sec:tr-flaw}).
+Moving memory under a running kernel crashes the kernel (\cref{sec:tr-flaw}).
 In \libvmem, memory in use never moves, and a hint takes effect after a synchronization.
-
 In \torchvmem, a move waits for the event that marks the last queued use of the block.
 
 \begin{table}[h]
@@ -151,8 +149,7 @@ System & Time sharing & Space sharing & General workloads & Userspace & Per-buff
 \midrule
 Nixie \citep{xu2026nixie} & Yes & No & Yes & Yes & No \\
 Prism \citep{yu2026prism} & Yes & Yes & No & Yes & Per model \\
-Plain UVM & Driver & Driver & Yes & Yes & No \\
-Tuned UVM & Driver & Driver & Yes & Yes & Yes \\
+UVM & Driver & Driver & Yes & Yes & No \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -161,15 +158,28 @@ Tuned UVM & Driver & Driver & Yes & Yes & Yes \\
 \subsection{Design goals}
 \label{sec:survey-goals}
 
-No row of \cref{tab:survey-gap} has every column. Nixie and plain UVM share memory, but the program has no say in where its data lives. Prism gives control, but only for LLM serving. From this gap we set six goals. Every design in the following sections is measured against them.
+No system in \cref{tab:survey-gap} covers every column. Nixie and UVM share memory between programs, but a program has no say in where its data lives. Prism gives that control, but only to LLM serving engines. We therefore set six goals for our designs. \Cref{tab:survey-goals} lists them and shows which of them each of our three designs meets.
 
-\begin{enumerate}[label=G\arabic*.]
-  \item A program whose data does not fit in VRAM keeps running in host memory, more slowly, and never fails for lack of VRAM.
-  \item Several programs share VRAM and host memory while they run at the same time, and also when they take turns.
-  \item The system runs in userspace on the stock driver.
-  \item The system serves general GPU workloads, not one kind of application.
-  \item Each buffer can be placed and moved on its own, and one manager sees and limits the memory of every program.
-  \item Memory that a queued or running kernel may use never moves.
-\end{enumerate}
-
-\Cref{sec:transparent} meets G1 to G4 but breaks G6. \libvmem (\cref{sec:libvmem}) is built for all six, but the program must place its hints by hand. We have not yet run it under MPS, so our tests cover only programs that take turns on the GPU. \torchvmem (\cref{sec:torchvmem}) finds these hints itself for PyTorch programs.
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{|c|p{0.52\linewidth}|c|c|c|}
+\hline
+ & \textbf{Goal} & \textbf{First design} & \textbf{\libvmem} & \textbf{\torchvmem} \\
+\hline
+1 & A program whose data does not fit in VRAM keeps running, with part of its data in host memory, and does not fail for lack of VRAM. & - & yes & yes \\
+\hline
+2 & Several programs share VRAM and host memory, both when they run at the same time and when they take turns. & - & partly & partly \\
+\hline
+3 & The system runs in userspace on the stock driver. & yes & yes & yes \\
+\hline
+4 & The system supports general GPU workloads, not only one kind of application. & yes & yes & partly \\
+\hline
+5 & The system can place and move each buffer separately, and one manager sees and limits the memory of every program. & - & yes & partly \\
+\hline
+6 & A move never crashes the program: data is never moved while a queued or running kernel may still use it. & no & yes & yes \\
+\hline
+\end{tabular}
+\caption{Our design goals and the designs that meet them. We stopped the first design (\cref{sec:transparent}) before we built it, so a dash marks a goal we could not check. We have not run \libvmem or \torchvmem under MPS, so our tests cover only programs that take turns on the GPU (goal 2). \torchvmem serves PyTorch programs only (goal 4), and it never moves tensors of up to \SI{1}{\mebi\byte} (goal 5).}
+\label{tab:survey-goals}
+\end{table}

@@ -127,7 +127,7 @@ PyTorch's own allocator reaches safety differently. It reuses a freed block only
 \subsection{Safe migration}
 \label{sec:tv-migration}
 
-A move replaces the memory behind a chunk while the chunk keeps its address (\cref{sec:lv-design}). \Cref{sec:tr-flaw} showed that doing this while a kernel still uses the chunk crashes the kernel. Before it moves a tensor, the allocator therefore needs to know that no queued kernel uses the tensor any more. The calls of \cref{sec:tv-integration} give it this knowledge. For now, a program places them by hand, which lets us test the mechanism before we automate it.
+A move replaces the memory behind a chunk while the chunk keeps its address (\cref{sec:lv-design}). \Cref{sec:tr-flaw} showed that doing this while a kernel still uses the chunk crashes the kernel. Before it moves a tensor, the allocator therefore needs to know that no queued kernel uses the tensor any more. The calls of \cref{sec:tv-integration} give it this knowledge.
 
 The program calls \code{touch} right after it has queued the tensor's last use. This records the block's event on the current stream, a release in the sense of \cref{sec:tv-allocator}. When the program later calls \code{evict} or \code{prefetch}, the allocator waits on the host for that one event, an acquire, while other work keeps running on the GPU. The backend then copies the chunk on its own stream and swaps the memory behind it. The tensor keeps its address, so nothing changes for PyTorch. If the tensor has had no \code{touch} since its allocation, the allocator waits for the whole device instead, which is safe but slower. Our tests support both parts of this design: a move that skipped the wait ended in an illegal-address error, and a move of an idle tensor did not wait for a busy stream.
 
@@ -196,7 +196,7 @@ The \code{vmem} backend pins host memory on every evict. Each evict creates a ne
 
 \paragraph{Overview.} We ask two questions. Can a program that does not fit in VRAM run as fast as hand-written offload in PyTorch when it moves tensors with our calls (goal 3)? And how much host memory does each approach use? We answer them with inference over a chain of large layers, which runs the same operations in every pass and reads its weights in a fixed order. \Cref{sec:next-rule} extends this to training and other workloads.
 
-\paragraph{Setup.} We ran on the laptop of \cref{sec:lv-results}, idle, with the GPU clock locked. Each configuration ran 4 times, and runs of one configuration differed by less than 2\%; we report medians. Peak DRAM is the largest drop in available host memory during a run.
+\paragraph{Setup.} We ran on the laptop described in \cref{app:setup}. Each configuration ran 4 times, and runs of one configuration differed by less than 2\%; we report medians.
 
 \paragraph{Task.} The model is a chain of 64 fp16 matrix multiplies, each with one $8192 \times 8192$ weight (\SI{128}{\mebi\byte}, \SI{8}{\gibi\byte} in all). One pass multiplies an input of 4096 tokens through all layers. VRAM holds 38 layers, and the configurations with moves stream the other 26 (\SI{3.3}{\gibi\byte}) through it. We compare:
 

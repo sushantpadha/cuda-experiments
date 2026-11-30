@@ -29,7 +29,7 @@ We will then repeat this with even more different workload pairs. E.g. one with 
 
 \textbf{Each move in \torchvmem blocks the host thread until its copy has ended!} The reference only queues its copies on a copy stream and GPU executes it along with compute on different streams. A \torchvmem move cannot work this way, because the remap at its end is \textbf{a host-side driver call}. The host must wait for the last use of the block, start the copy, wait for the copy to end, and only then remap (\cref{sec:tv-migration}). While it waits, it queues no new work, and the GPU can run out of work.
 
-We will split each move into two phases, \textit{the way an operating system swaps pages}~\citep{ostep}. The first phase queues the copy behind the block's last-use event and returns at once. The second phase remaps the block after the copy has ended. If a kernel writes to the block between the two phases, we cancel the move.
+We will split each move into two phases, \textit{the way an operating system swaps pages} (\cref{sec:bg-os}). The first phase queues the copy behind the block's last-use event and returns at once. The second phase remaps the block after the copy has ended. If a kernel writes to the block between the two phases, we cancel the move.
 
 To cancel a move, the allocator must know when a block is written. As of now the programmer calls \code{touch} by hand. We will extend \torchvmem to add a dispatch hook in PyTorch that records every use and every write of every tensor without help from the programmer. With both changes in place, we will repeat steps 1 and 2.
 
