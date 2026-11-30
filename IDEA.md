@@ -18,6 +18,8 @@
 
 ## REPORT GOALS
 
+0. read report; verify the justifications; verify the references and links
+
 1. mention the scheme in benchmark for torch and why its optimal
 
 2. table to list pros and cons of torchvmem and base pytorch pluggable allocator:
