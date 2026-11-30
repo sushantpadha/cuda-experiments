@@ -123,7 +123,7 @@ VMM calls & yes, no stream argument & no, in our runs (\cref{sec:tr-flaw}) \\
 
 \subsubsection{Time per call}
 
-We timed each VMM call on our GPU, an RTX 4050 Laptop with CUDA 13.0 and driver 580, for sizes from \SI{2}{\mebi\byte} to \SI{4}{\gibi\byte} with device and with pinned host backing. We read the numbers as orders of magnitude, since they come from one machine.
+We timed each VMM call on our GPU, an RTX 4050 Laptop with CUDA 13.0 and driver 580, for sizes from \SI{2}{\mebi\byte} to \SI{4}{\gibi\byte} with device and with pinned host backing. We read the numbers as orders of magnitude, since they come from one machine. The code is in the repository (\cref{app:repo}).
 % We traced the driver calls with Nsight Systems and report the median of 20 repetitions. The repetitions ran in a shuffled order, with a \SI{20}{\milli\second} busy-wait between them so that background work from the previous one could finish. A second program used a host timer. It timed \code{cudaMalloc}, \code{cudaMallocManaged} followed by one kernel that writes every page, and the full VMM sequence, in 5 runs of 10 repetitions.
 
 \begin{figure}[!ht]

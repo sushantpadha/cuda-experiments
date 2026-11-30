@@ -47,7 +47,7 @@ Primitive & Driver calls & Effect \\
 \subsection{Testing the primitives}
 \label{sec:tr-test}
 
-We tested the primitives with hand-written action files (\code{.vm}): short scripts with one primitive call per line, plus \code{fill} and \code{check}, which write a known pattern into a chunk and verify it. A small runner executes the lines in order. \Cref{lst:tr-vm} moves a chunk to host memory and back and checks the data after each move. A second file covers misuse, such as mapping a chunk twice, and marks the lines that must fail. In both files, exactly the marked lines failed. These tests run each call alone, while no kernel uses the chunk.
+We tested the primitives with hand-written action files (\code{.vm}): short scripts with one primitive call per line, plus \code{fill} and \code{check}, which write a known pattern into a chunk and verify it. A small runner executes the lines in order (\cref{app:repo}). \Cref{lst:tr-vm} moves a chunk to host memory and back and checks the data after each move. A second file covers misuse, such as mapping a chunk twice, and marks the lines that must fail. In both files, exactly the marked lines failed. These tests run each call alone, while no kernel uses the chunk.
 
 \begin{minipage}{\linewidth}
 \begin{lstlisting}[

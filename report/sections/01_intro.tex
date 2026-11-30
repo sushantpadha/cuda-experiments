@@ -141,3 +141,5 @@ We reached the current design in three stages, shown in \cref{fig:intro-path}.
   \item We build a userspace memory allocator \libvmem, which places each piece of memory in VRAM or host memory, and a daemon \vmemd, which enforces VRAM and host limits across programs. We compare them with \code{cudaMalloc} and UVM (\cref{sec:lv-results}).
   \item We build \torchvmem, which runs an unmodified PyTorch program on \libvmem through PyTorch's public extension points (\cref{sec:torchvmem}).
 \end{itemize}
+
+\Cref{app:repo} describes the code, its dependencies and how to build and run it.

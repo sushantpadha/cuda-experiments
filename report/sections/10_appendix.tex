@@ -8,10 +8,91 @@ All experiments ran on one laptop:
   \item GPU: NVIDIA GeForce RTX 4050 Laptop GPU, compute capability 8.9,
     20 SMs, \SI{6141}{\mebi\byte} of VRAM, PCIe 4.0 x8;
   \item CPU: AMD Ryzen 7 7840HS, 16 threads, with \SI{15}{\giga\byte} of DRAM;
-  \item software: Ubuntu 24.04, CUDA 13.0, NVIDIA driver 580.178.04, PyTorch 2.14.0.
+  \item software: Ubuntu 24.04, CUDA 13.0 (\code{nvcc} 13.0.88), NVIDIA driver
+    580.178.04, Python 3.12, PyTorch 2.14.0 built for CUDA 13.0.
 \end{itemize}
 
 For every run we stopped the desktop, turned swap off and locked the GPU clock
 at \SI{1800}{\mega\hertz}, so the machine was otherwise idle. Peak DRAM is the
 largest drop in available host memory during a run. It covers the whole
 machine, including pinned memory.
+
+\section{Repository}
+\label{app:repo}
+
+The code, the measured results and this report are in one repository,
+\url{https://github.com/sushantpadha/cuda-experiments}. Each folder builds on
+its own and has a README with details.
+
+\subsection{Layout}
+
+\begin{table}[!ht]
+\centering
+\small
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.3\linewidth}>{\raggedright\arraybackslash}p{0.62\linewidth}@{}}
+\toprule
+Path & Contents \\
+\midrule
+\code{libvmem/src/} & the header-only allocator (\code{libvmem.cuh}), the backend interface, the broker protocol, and the \code{cuda}, \code{uvm} and \code{vmem} backends (\cref{sec:libvmem}) \\
+\code{libvmem/daemon/} & \vmemd and its configuration file with the VRAM, host and context limits (\cref{sec:lv-impl}) \\
+\code{libvmem/tests/} & unit, broker, stress and workload tests; \code{RESULTS.md} holds the results of \cref{sec:lv-results} \\
+\code{libvmem/analysis/} & memory traces and plots of the workload tests (\cref{fig:lv-image}) \\
+\code{libvmem/torch/} & \torchvmem: the allocator for PyTorch (\code{alloc.cpp}) and the Python module (\code{torchvmem.py}) (\cref{sec:torchvmem}) \\
+\code{libvmem/torch/tests/} & one test per allocator behavior, run on every backend \\
+\code{libvmem/torch/bench/} & the inference benchmark of \cref{sec:tv-eval} and its run scripts \\
+\code{primitives/} & the VMM primitives, the \code{.vm} action runner and the remap test of \cref{sec:transparent} \\
+\code{experiments/vmm-latency/} & the VMM call study of \cref{sec:bg-sync} \\
+\code{experiments/ctx-overhead/} & VRAM taken by a CUDA context, with and without MPS \\
+\code{experiments/lookups/} & probes for compute sharing under MPS (\cref{sec:bg-mps}) and for eviction signals \\
+\code{experiments/} (other) & earlier prototypes (a growable vector on VMM, a multi-process remap allocator) and warm-up programs \\
+\code{scripts/} & \code{memtrace.py}, which samples VRAM and DRAM while a command runs, and \code{memplot.py}, which plots the samples \\
+\code{report/} & the source of this report \\
+\code{notes/}, \code{references/} & short notes on related systems, and links to the papers and documentation used \\
+\bottomrule
+\end{tabular}
+\caption{Layout of the repository.}
+\label{tab:app-layout}
+\end{table}
+
+\subsection{Dependencies}
+
+In order of installation:
+
+\begin{enumerate}
+  \item an NVIDIA driver with VMM support for device and host NUMA memory (we used 580);
+  \item the CUDA Toolkit 13.0, with the driver API library; cuBLAS, CUPTI and NVML for some experiments, and Nsight Systems for the VMM call study;
+  \item a C++ compiler with C++20 (\code{primitives/}, \code{libvmem/}) and C++17 (\code{experiments/});
+  \item Python 3.12 with \code{matplotlib} and \code{numpy}, for plots, the fuzzer and test data;
+  \item for \torchvmem, PyTorch 2.14.0 built for CUDA 13.0, installed in a virtual environment at \code{libvmem/torch/.venv};
+  \item for this report, a \TeX{} distribution with \code{pdflatex} and \code{bibtex}.
+\end{enumerate}
+
+\subsection{Build and run}
+
+\Cref{lst:app-build} lists the main commands. The \torchvmem benchmark needs a quiet machine (\cref{app:setup}); its README gives the full procedure.
+
+\begin{lstlisting}[
+    language=bash,
+    numbers=none,
+    caption={Main build and run commands.},
+    label={lst:app-build}
+]
+# libvmem and vmemd (from libvmem/)
+make daemon                            # bin/vmemd
+bin/vmemd --config daemon/vmemd.toml   # start the broker
+make test-unit                         # allocator tests on every backend
+make test-daemon                       # broker tests
+make stress                            # four processes of random calls
+make trace-all                         # workload tests with memory traces
+VMEM_BACKEND=vmem ./app                # backend for an app: vmem, uvm or cuda
+
+# torch-vmem (from libvmem/)
+make torch                             # bin/libtorchvmem.so
+make test-torch                        # tests on the cuda, uvm and vmem backends
+
+# primitives (from primitives/)
+make test N=1                          # also: make run N=1, make fuzz
+
+# VMM call study (from experiments/vmm-latency/)
+./run.sh
+\end{lstlisting}
