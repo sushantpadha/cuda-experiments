@@ -8,8 +8,8 @@
 // - touch, free: stream waits old ev, records new ev; covers every stream
 // - alloc from cache: stream waits old ev on GPU, then recorded = false (old owner's ev, not ours)
 // - move, destroy: host waits ev if recorded, else whole device
-// ponytail: record_stream not seen (no C++ extension); touch on second stream covers it
-// ponytail: small slabs never destroyed; trim them too if small tensors ever pin real memory
+// simplification: record_stream not seen (no C++ extension); touch on second stream covers it
+// simplification: small slabs never destroyed; trim them too if small tensors ever pin real memory
 
 #include "backends/cuda.h"
 #include "backends/uvm.h"

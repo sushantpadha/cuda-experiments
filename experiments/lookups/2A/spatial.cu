@@ -1,4 +1,4 @@
-// Tracker 2A probes: can several processes / contexts run kernels at the same
+// Probes: can several processes / contexts run kernels at the same
 // time on this GPU, and do VMM calls work in each setting?
 //
 // Modes (see README.md for the exact runs):

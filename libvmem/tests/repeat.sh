@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# tracker 1Biv: each four-process test (gemm, image, mix) on raw, uvm, vmem-local, vmem, 5 times; median and range
+# each four-process test (gemm, image, mix) on raw, uvm, vmem-local, vmem, 5 times; median and range
 #   run from a text console (ctrl+alt+f3), as your user:  libvmem/tests/repeat.sh [ROUNDS] [MHZ]
 # quiets the machine with torch/bench/sys.sh up, restores it with sys.sh down on exit (also on ctrl-c or failure)
 # output: analysis/repeat/WORKLOAD-BACKEND-rN.csv (+ .events.csv), runs.csv (one row per run), summary.md

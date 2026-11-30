@@ -1,6 +1,19 @@
 # vmemd
 
-`vmemd` is the daemon that lets several processes share one GPU through libvmem (tracker 1Bii). The broker is `daemon/vmemd.cpp`. The client is the `vmem` backend, `src/backends/vmem.h`. The tests in `tests/daemon/` check both (`make test-daemon`); `tests/README.md` describes them.
+`vmemd` is the daemon that lets several processes share one GPU through libvmem. It decides whether each new chunk goes to VRAM or pinned host memory, approves moves, and enforces VRAM and host limits across all its clients. The broker is `daemon/vmemd.cpp`. The client is the `vmem` backend, `src/backends/vmem.h`. The tests in `tests/daemon/` check both (`make test-daemon`); `tests/README.md` describes them.
+
+## Build and run
+
+Run these from `libvmem/`:
+
+```
+make daemon                                    # build bin/vmemd
+bin/vmemd --config daemon/vmemd.toml           # serve on /tmp/vmemd.sock, log to /tmp/vmemd.log
+bin/vmemd --config daemon/vmemd.toml --socket /tmp/my.sock --log /tmp/my.log --debug
+VMEM_DAEMON=/tmp/my.sock VMEM_BACKEND=vmem ./app   # point a client at a non-default socket
+```
+
+Clients that start while no broker runs work in local mode. The config keys are under Configuration below. `tail -f /tmp/vmemd.log` follows the broker's log.
 
 ## Layers
 
@@ -34,9 +47,7 @@ We name a chunk by its pointer. The backend reserves the address range before it
 
 The name in `Hello` comes from `Config::name` and defaults to the program name. It only appears in the broker's log.
 
-## Core Logic
-
-> AI-gen needs to be reviewed once :)
+## Core logic
 
 The backend runs in one of two modes. In daemon mode the broker decides placement and approves moves. In local mode the backend decides alone. `link()` tells which one is active: `Connected`, `Local` (no broker was running at `init`), or `Broken` (the broker was lost later). A `Broken` link behaves like `Local` until the app calls `reconnect()` (or, with `auto_reconnect`, until the next `create` or `move` succeeds in reconnecting).
 
@@ -101,7 +112,7 @@ On a tenant's first `Hello`, the broker adds `ctx_overhead_mib` to its device co
 
 ## Configuration
 
-The broker reads its limits from a file passed with `--config PATH`. It also takes `--socket PATH`, `--log PATH` (default `/tmp/vmemd.log`) and `--debug`. `daemon/vmemd.toml` is the example for this machine. The file holds `key = value` lines, and `#` starts a comment.
+The broker reads its limits from a file passed with `--config PATH`, which is required. It also takes `--socket PATH`, `--log PATH` (default `/tmp/vmemd.log`) and `--debug`. `daemon/vmemd.toml` is the example for this machine. The file holds `key = value` lines, and `#` starts a comment.
 
 ```
 vram_limit_mib = 5000    # device memory the broker hands out
@@ -125,6 +136,6 @@ With `--debug` the broker also writes lines that start with `[DBG]`: a `state:` 
 
 ## Open points
 
-- We have not measured the cost of one blocking round trip per chunk. For comparison, the VMM calls alone take 3 to 230 µs.
-- Per-tenant MPS limits (tracker 2C) are left for later.
+- We have not measured the cost of one blocking round trip per chunk. For comparison, the VMM calls alone take 3 to 230 us.
+- Per-tenant MPS limits are left for later.
 - The protocol has no version field. Client and broker are built from the same `src/protocol.h` on the same machine. We add a version if they ever ship separately.

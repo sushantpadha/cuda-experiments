@@ -1,6 +1,6 @@
 # libvmem tests
 
-This directory holds the tests for the allocator, its three backends and the `vmemd` broker. The measured results are in [RESULTS.md](RESULTS.md).
+This directory holds the tests for the allocator, its three backends and the `vmemd` broker. Run every command from `libvmem/`. The measured results are in [RESULTS.md](RESULTS.md).
 
 ## What each test is for
 
@@ -25,7 +25,8 @@ The tests fall into three groups. The unit tests check one rule at a time at siz
 | `tests/workload.cuh` | the work of `bin/worker`: churn (the stress test), matrix multiply, image filter |
 | `tests/daemon/` | `state_client.cu` + `state_check.py`, `pair_client.cu` + `pair_check.py`, and `worker.cu` + `workers_check.py`, which run the stress test and the workload tests; `harness.py` holds the code the checkers share |
 | `tests/utils.cuh` | C++ helpers: fill and check memory, print checks, start a daemon for the `d` runs, and the line protocol of the daemon test clients |
-| `tests/data/` | five small base images (PGM) and the script that made them |
+| `tests/data/` | five small base images (PGM) and the script that made them (`make_images.py`, needs numpy) |
+| `tests/repeat.sh` | the repeated four-process runs behind [RESULTS.md](RESULTS.md) |
 
 The letter after a test number says which backend it uses: `c` is `cuda`, `u` is `uvm`, `v` is `vmem` without a daemon, and `d` is `vmem` with a `vmemd` daemon that the test starts itself. `make test N=2d` runs `bin/test2 d`.
 
@@ -42,12 +43,14 @@ make test-workers-image # four processes, sharpen on images; ARGS="--no-resident
 make test-workers-mix   # gemm and image processes in turn
 make test-daemon        # test-state, test-pair, stress and the three workload tests; stops at the first failure
 make trace-gemm         # test-workers-gemm under scripts/memtrace.py; BACKEND=vmem|vmem-local|cuda|uvm|raw, TRACE_ARGS="--interval 0.05"
-make trace-image        # the same for test-workers-image (also trace-mix)
+make trace-image        # the same for test-workers-image; trace-mix for test-workers-mix
 make trace-all          # all three workloads on all five backends, then plot-traces
 make plot-traces        # analysis/{gemm,image,mix}.png and one plot per run from the CSVs (scripts/memplot.py)
 make daemon             # only build bin/vmemd
-make clean
+make clean              # remove bin/
 ```
+
+On this machine `make test-unit`, `make test-state`, `make test-pair` and `make stress` each finish in under 10 s. Besides the options named above, `workers_check.py` takes `--vram-limit`, `--dram-limit` and `--ctx-overhead` (MiB, for the broker it starts) and `--timeout` (seconds); `python3 tests/daemon/workers_check.py --help` lists them all.
 
 Run the stress and workload tests with nothing else on the GPU. The `vmem` backend puts overflow into pinned host memory, which the kernel cannot swap out, so check `free -m` before a run that fills memory. `test-workers-image` with `--backend vmem-local` pins up to about 6 GB, and with the daemon up to its 3000 MiB host limit. Test 2v pins about 1 GB, and `test-state` and `test-pair` fill the whole VRAM once and then put 256 to 512 MiB on the host.
 
@@ -156,9 +159,9 @@ The workloads stand for two common patterns. GEMM is a job with a fixed footprin
 
 At the end it prints each worker's time and hint counts, the wall time of all four together, and the most memory the daemon counted at once.
 
-**`make test-workers-gemm`.** Worker *i* allocates three float matrices A, B and C of n × n, with n = 8192, 10240, 12288 and 14336 for workers 0 to 3. That is 256, 400, 576 and 784 MiB per matrix, and 6048 MiB for all twelve. It fills A[r][c] = (r + 2c) mod 5 and B[r][c] = (3r + c) mod 4. These are small integers, so every sum in C = A × B is an exact float. The kernel is the shared-memory tiled multiply from the CUDA C++ Programming Guide, with 32 × 32 tiles. The worker reads 12 entries of C back (both corners and 10 spread out) and compares each with a dot product computed on the host. Its checksum is the sum of those 12 entries as read from the GPU. It makes no `evict` or `prefetch` calls. The twelve matrices do not fit in the 5400 MiB the daemon hands out on the device, so the daemon places the last chunks in host memory, and the kernels that use them read over PCIe. A failure means that a matrix the daemon placed gave a wrong product, that a tenant's result depended on its neighbours, or that the daemon miscounted large chunks. `--matrix-n` changes the sizes.
+**`make test-workers-gemm`.** Worker *i* allocates three float matrices A, B and C of n x n, with n = 8192, 10240, 12288 and 14336 for workers 0 to 3. That is 256, 400, 576 and 784 MiB per matrix, and 6048 MiB for all twelve. It fills A[r][c] = (r + 2c) mod 5 and B[r][c] = (3r + c) mod 4. These are small integers, so every sum in C = A x B is an exact float. The kernel is the shared-memory tiled multiply from the CUDA C++ Programming Guide, with 32 x 32 tiles. The worker reads 12 entries of C back (both corners and 10 spread out) and compares each with a dot product computed on the host. Its checksum is the sum of those 12 entries as read from the GPU. It makes no `evict` or `prefetch` calls. The twelve matrices do not fit in the 5400 MiB the daemon hands out on the device, so the daemon places the last chunks in host memory, and the kernels that use them read over PCIe. A failure means that a matrix the daemon placed gave a wrong product, that a tenant's result depended on its neighbours, or that the daemon miscounted large chunks. `--matrix-n` changes the sizes.
 
-**`make test-workers-image`.** Worker *i* makes six images of 160, 224, 288 or 352 MiB, 16384 pixels wide, starting at base image *i* so that the workers use different pictures. Each image is one of the five base pictures in `tests/data/`, tiled up to that size with a shift per tile so that no two tiles are equal. Together the images take 6144 MiB, more than the VRAM, so every run oversubscribes the GPU. By default (`--resident`) a worker first creates all six and evicts each one to host right after writing it. Then, twice over the whole set (`--passes 2`), it prefetches each image to the device, allocates an output image, runs a 3 × 3 sharpen (5 times the centre minus its four neighbours, clamped to 0..255), checks 64 output pixels against the same filter on the host, adds the output's pixel sum to its checksum, frees the output and evicts the input again. We run two passes because real streaming jobs come back to their data; the second pass shows what each backend does with data it has seen before. The daemon refuses some hints once its host budget is full. A refused hint leaves the image where it is, and the worker carries on. With `--no-resident` each worker makes one image at a time, frees it after use, and gives no hints. A failure means that a move the daemon granted lost or damaged data, or that the daemon miscounted moves. `--image-mib`, `--images` and `--passes` change the sizes.
+**`make test-workers-image`.** Worker *i* makes six images of 160, 224, 288 or 352 MiB, 16384 pixels wide, starting at base image *i* so that the workers use different pictures. Each image is one of the five base pictures in `tests/data/`, tiled up to that size with a shift per tile so that no two tiles are equal. Together the images take 6144 MiB, more than the VRAM, so every run oversubscribes the GPU. By default (`--resident`) a worker first creates all six and evicts each one to host right after writing it. Then, twice over the whole set (`--passes 2`), it prefetches each image to the device, allocates an output image, runs a 3 x 3 sharpen (5 times the centre minus its four neighbours, clamped to 0..255), checks 64 output pixels against the same filter on the host, adds the output's pixel sum to its checksum, frees the output and evicts the input again. We run two passes because real streaming jobs come back to their data; the second pass shows what each backend does with data it has seen before. The daemon refuses some hints once its host budget is full. A refused hint leaves the image where it is, and the worker carries on. With `--no-resident` each worker makes one image at a time, frees it after use, and gives no hints. A failure means that a move the daemon granted lost or damaged data, or that the daemon miscounted moves. `--image-mib`, `--images` and `--passes` change the sizes.
 
 **`make test-workers-mix`.** Workers 0 and 2 run the GEMM workload and workers 1 and 3 run the image workload, with the same sizes as above. The GEMM tenants hold their matrices while the image tenants move images in and out around them.
 
@@ -170,21 +173,13 @@ After each `evict` or `prefetch`, every worker prints one line into its output f
 
 These targets record how memory use changes while the four-process tests run, and plot the runs of all backends on one chart per workload. Two scripts at the top of the repository do the work, and they also work for programs outside these tests.
 
-`scripts/memtrace.py` runs a command and writes one CSV. Every 0.1 s (`--interval` changes it) it records the time since the command started, the GPU's used memory, the machine's used DRAM and swap, and one column per `--count`. VRAM comes from one `nvidia-smi` in loop mode and covers the whole GPU. DRAM is `MemTotal - MemAvailable` from `/proc/meminfo`, which covers the whole machine and includes pinned memory, since pinned memory does not show up in any process's size. Swap is `SwapTotal - SwapFree`. When DRAM falls while swap rises, the test pushed other programs out of RAM. A `--count LABEL=GLOB:REGEX` counts the lines matching `REGEX` in the files matching `GLOB` that were written after the trace started. It reads the glob again at every sample, so the files can appear after the command starts. A count only knows the sample in which a line appeared, so it is accurate to one interval. When the lines carry their own time, `--event LABEL=GLOB:REGEX` is exact: the first group of `REGEX` must capture a Unix time in seconds, and every match goes to a second file, `NAME.events.csv`, as one row of event label and time on the same axis as the samples. The script exits with the command's exit code.
-
-`scripts/memplot.py` draws one or more of these CSVs on one chart. Each run gets its own color. The left axis shows VRAM (solid) and DRAM (dashed) in MiB above their values at the start, and a faint dotted line in the same color marks each peak. `--right NAME` draws a running count on the right axis as a faint filled area, and `--right-for` picks which runs get it. `NAME` is a `--count` column of the CSV, or an event in the matching `.events.csv`, in which case each step sits at the event's own time.
+`scripts/memtrace.py` samples VRAM, DRAM and swap every 0.1 s while a command runs and writes one CSV, and it records the workers' hint lines as timed events. `scripts/memplot.py` draws one or more of these CSVs on one chart. [`scripts/README.md`](../../scripts/README.md) describes both.
 
 In `libvmem/`, `make trace-gemm`, `make trace-image` and `make trace-mix` trace one backend (`BACKEND=vmem`, `vmem-local`, `cuda`, `uvm` or `raw`) and write `libvmem/analysis/WORKLOAD-BACKEND.csv` and `WORKLOAD-BACKEND.events.csv`. They skip the solo pass, so the trace shows only the four workers running together, and they record the hint lines as the events `hints moved`, `hints noop` and `hints refused`. `make trace-all` runs the three workloads on all five backends and then `make plot-traces`, which draws `libvmem/analysis/gemm.png`, `image.png` and `mix.png` with the hints that moved data in `vmem local` and `vmem + vmemd` on the right axis. These plots leave `cuda` out, because it runs out of memory in every workload, and label `raw` as "uvm, no hints". `plot-traces` also draws one plot per run, `cuda` included, as `libvmem/analysis/WORKLOAD-BACKEND.png`. A run that fails, such as `cuda` running out of memory, still leaves its CSV. The plots and what they show are in [RESULTS.md](RESULTS.md).
 
-To trace a larger program the same way:
+## Repeated runs (`tests/repeat.sh`)
 
-```
-scripts/memtrace.py -o analysis/myapp.csv --count "refusals=/tmp/vmemd.log:refused" \
-    --event "moves=/tmp/myapp.log:^moved at ([0-9.]+)" -- ./myapp args
-scripts/memplot.py -o analysis/myapp.png --right moves myapp=analysis/myapp.csv
-```
-
-`memtrace.py` needs only `nvidia-smi`; `memplot.py` needs `matplotlib`.
+`tests/repeat.sh [ROUNDS] [MHZ]` runs each four-process test (gemm, image, mix) on `raw`, `uvm`, `vmem-local` and `vmem`, 5 rounds by default, in a rotated backend order, and waits for the GPU to cool to 50 C before each run. It sets `VMEM_HOST_POOL_MIB=0`. To quiet the machine it calls `torch/bench/sys.sh up MHZ` and `sys.sh down` on exit. `sys.sh up` locks the GPU clock (default 1800 MHz), turns swap off and stops the desktop, closing every desktop app, so save your work and run the script as your user from a text console (it uses sudo inside). It writes `analysis/repeat/WORKLOAD-BACKEND-rN.csv` and `runs.csv` (not tracked) and `summary.md`, then reruns `make trace-*` and `make plot-traces` for the plots.
 
 ## Known limitations
 

@@ -1,4 +1,4 @@
-// Tracker 2B probes for eviction signals that need no hardware counters.
+// Probes for eviction signals that need no hardware counters.
 //   frac  : kernel time vs. fraction of a buffer demoted to HOST_NUMA (is kernel
 //           time a usable "pain" signal for a tenant whose data was demoted?)
 //   hash  : GPU-side per-block hashing throughput, and whether a 1-byte change

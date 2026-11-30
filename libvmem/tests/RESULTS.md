@@ -1,17 +1,17 @@
 # libvmem test results
 
-These are the measured results of the tests described in [README.md](README.md). All runs are on an RTX 4050 Laptop (5770 MiB of VRAM) with 15 GB of RAM and CUDA 13.0. The four-process tests ran 5 times each (tracker 1Biv, `tests/repeat.sh`); the one-process runs ran once.
+These are the measured results of the tests described in [README.md](README.md). All runs are on an RTX 4050 Laptop (6141 MiB of VRAM, about 5770 MiB usable) with 15 GB of RAM and CUDA 13.0. The four-process tests ran 5 times each (`tests/repeat.sh`); the one-process runs ran once.
 
 ## Findings
 
 1. **Device memory from VMM is as fast as `cudaMalloc`.** When the data fits, the sharpen step takes 0.92 s on `vmem` and 1.04 s on `cuda`. Managed memory (`raw`, `uvm`) takes about five times longer, because every page faults on first touch.
 2. **When the data does not fit, `vmem` gets through fastest.** `cuda` runs out of memory in every such run. With four processes sharing the GPU, the image test takes 3.1 s on `vmem` with the daemon, 4.3 s on `vmem` alone, 8.8 s on `uvm` and 13.0 s on `raw` (medians of 5 runs). Under UVM the prefetch hints cut the time by a third.
-3. **The price is pinned host memory, and the daemon caps it.** On its own, `vmem` carries out every hint, 120 moves in all, and DRAM use climbs by 6.9 GB. With `vmemd`, the 3000 MiB host budget holds the rise to 3.3 GB. The daemon refuses the evictions that would go over the budget (29 in the median run), and those images stay on the device, so about 22 later prefetches find their image in place and only 69 hints move data. The copies it saves are why the daemon run is faster here.
+3. **The price is pinned host memory, and the daemon caps it.** On its own, `vmem` carries out every hint, 120 moves in all, and DRAM use climbs by 6917 MiB. With `vmemd`, the 3000 MiB host budget holds the rise to 3347 MiB. The daemon refuses the evictions that would go over the budget (29 in the median run), and those images stay on the device, so about 22 later prefetches find their image in place and only 69 hints move data. The copies it saves are why the daemon run is faster here.
 4. **Sharing the GPU through the daemon does not change results.** In every four-process run on `vmem` with `vmemd`, every worker passed its spot checks, and the daemon's counts returned to zero when the workers exited. All 60 repeat runs passed.
 
 ## Four processes at once (`tests/repeat.sh`)
 
-These runs are from 2026-11-30, on a quiet machine: desktop stopped, swap off, GPU clock locked at 1800 MHz, host pool off (`VMEM_HOST_POOL_MIB=0`). Each workload ran 5 times on each backend, in a rotated order, each run starting with the GPU at or below 50 C. The tables give the median and, in brackets, the range. Times are the length of the trace, so they include start-up; peaks are above the value at the start. The per-run CSVs and `summary.md` are in `analysis/repeat/` (not tracked).
+These runs are from 2026-11-30, on a quiet machine: desktop stopped, swap off, GPU clock locked at 1800 MHz, host pool off (`VMEM_HOST_POOL_MIB=0`). Each workload ran 5 times on each backend, in a rotated order, each run starting with the GPU at or below 50 C. The tables give the median and, in brackets, the range. Times are the length of the trace, so they include start-up; peaks are above the value at the start. The per-run CSVs (not tracked) and `summary.md` are in `analysis/repeat/`.
 
 Each plot overlays one further run per backend (also 2026-11-30, same conditions, `make trace-*` then `make plot-traces`). The left axis shows VRAM (solid) and DRAM (dashed) above their values at the start, with a dotted line at each peak. The right axis counts the hints that moved data in each `vmem` run, each step at the time the hint returned. A hint that is accepted but finds the image already in place (a prefetch after a refused eviction) moves nothing and is not counted. `raw` is labelled "uvm, no hints". `cuda` is left out of the plots because it ran out of memory in every workload: in its trace runs 2 of 4 GEMM workers and 1 of 4 workers in the image and mix tests failed for lack of memory. The CSVs and one plot per run, `cuda` included, are in [`analysis/`](../analysis/) as `WORKLOAD-BACKEND.csv`, `.events.csv` (one row per hint) and `.png`.
 
@@ -52,7 +52,7 @@ The GEMM test makes no hints, so `raw` and `uvm` run the same code and take the 
 
 ## One process
 
-These runs are from 2026-10-20, made with the single-process `stress` program that the churn stress test has since replaced. It ran a matrix multiply and then the image workload; the image part now runs as `make test-workers-image ARGS="--workers 1 --image-mib 2404 --images 4 --passes 1 --backend BACKEND"`, with `--no-resident` for the rows without `--resident`. Each used four images of 2404 MiB and 8192 × 8192 matrices, and every run gave the checksum `12b62e4bb28`. With `--resident` the images need more than the VRAM.
+These runs are from 2026-10-20, made with the single-process `stress` program that the churn stress test has since replaced. It ran a matrix multiply and then the image workload; the image part now runs as `make test-workers-image ARGS="--workers 1 --image-mib 2404 --images 4 --passes 1 --backend BACKEND"`, with `--no-resident` for the rows without `--resident`. Each used four images of 2404 MiB and 8192 x 8192 matrices, and every run gave the checksum `12b62e4bb28`. With `--resident` the images need more than the VRAM.
 
 | Mode | Total | Sharpen | Peak VRAM | Peak DRAM |
 |---|---|---|---|---|

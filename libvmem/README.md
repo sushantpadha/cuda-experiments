@@ -1,6 +1,6 @@
 # libvmem
 
-**Status: work in progress (tracker 1B).** libvmem lets several processes share one GPU's memory. Each app calls the `libvmem` allocator directly. A small daemon, `vmemd`, decides for every new chunk whether it goes in VRAM or in pinned host memory, which kernels then read over PCIe. Memory that is in use never moves; only the app's explicit `evict` and `prefetch` calls move it.
+libvmem lets several processes share one GPU's memory. Each app calls the `libvmem` allocator directly. A small daemon, `vmemd`, decides for every new chunk whether it goes in VRAM or in pinned host memory, which kernels then read over PCIe. Memory that is in use never moves; only the app's explicit `evict` and `prefetch` calls move it. The code is a research prototype.
 
 ## Why
 
@@ -8,33 +8,21 @@ Unified Memory (UVM) shares VRAM by faulting pages in and out, so the driver, no
 
 ## Core ideas
 
-- **Never move live memory.** Our v0 primitives showed that remapping memory under a running kernel crashes it or loses writes, so live remapping from userspace is impossible. Memory moves only on `evict(p)` and `prefetch(p)`, after a `cuCtxSynchronize`, and the app promises that `p` is idle.
+- **Never move live memory.** Our earlier VMM primitives (`primitives/` in this repository) showed that remapping memory under a running kernel crashes it or loses writes, so live remapping from userspace is impossible. Memory moves only on `evict(p)` and `prefetch(p)`, after a `cuCtxSynchronize`, and the app promises that `p` is idle.
 - **Place once, move on request.** A new chunk goes to the device if there is room, otherwise to pinned host memory. Kernels work on host chunks too, only more slowly, so running out of VRAM costs speed instead of failing.
 - **One broker for the whole machine.** `vmemd` counts every tenant's device and host bytes against global limits. It answers two questions: where a new chunk goes, and whether a move may happen. It owns no memory, so a crashed tenant only costs it a socket, and a lost broker only sends its clients into local mode until they reconnect.
 - **Same allocator, swappable backends.** The `cuda`, `uvm` and `vmem` backends sit behind one interface, so every test and workload runs unchanged on all of them and the baselines are fair.
 
 ## What we found so far
 
-These numbers come from one run each on an RTX 4050 Laptop (5770 MiB of VRAM); the details are in [`tests/RESULTS.md`](tests/RESULTS.md).
+These numbers come from an RTX 4050 Laptop (6141 MiB of VRAM, about 5770 MiB usable). The four-process numbers are medians of 5 runs; the single-process numbers come from one run each. The details are in [`tests/RESULTS.md`](tests/RESULTS.md).
 
-- VMM device memory is as fast as `cudaMalloc`. Managed memory takes about five times longer for the same work when it fits, because every page faults on its first touch.
-- When four processes together need more than the VRAM (the image test), `vmem` with `vmemd` finishes in 3.5 s, `vmem` alone in 4.6 s, `uvm` with prefetch hints in 9.1 s and plain managed memory in 17.0 s. `cudaMalloc` runs out of memory.
-- The cost of spilling is pinned host memory, which the OS cannot swap. Alone, `vmem` pins up to 6.8 GB; `vmemd`'s host limit holds it at 3.2 GB. The evictions it refuses also save copies, which is why the daemon run is the fastest.
-- Plain managed memory under oversubscription pushes other programs into swap, about 1 GB in the image test.
+- VMM device memory is as fast as `cudaMalloc`: with one process, the sharpen step takes 0.92 s on `vmem` and 1.04 s on `cuda`. Managed memory takes about five times longer for the same work when it fits, because every page faults on its first touch.
+- When four processes together need more than the VRAM (the image test), `vmem` with `vmemd` finishes in 3.1 s, `vmem` alone in 4.3 s, `uvm` with prefetch hints in 8.8 s and plain managed memory in 13.0 s. `cudaMalloc` runs out of memory.
+- The cost of spilling is pinned host memory, which the OS cannot swap. Alone, `vmem` raises DRAM use by 6917 MiB; the daemon's 3000 MiB host limit holds the rise to 3347 MiB. The evictions it refuses also save copies, which is why the daemon run is the fastest.
+- In an earlier single run with swap on, plain managed memory under oversubscription pushed 947 MiB of other programs into swap.
 - When GEMM tenants and image tenants share the GPU (the mix test), prefetch hints do not speed up UVM; we have not found out why.
 - A CUDA context costs about 90 MiB of VRAM before the first allocation, and 81 MiB per client under MPS, plus 37 MiB once for the MPS server. `vmemd` adds a fixed estimate (`ctx_overhead_mib`) per tenant.
-
-## What is next
-
-The tracker holds the full list; in short:
-
-- 1Biv: several runs of every configuration, so that the timings carry a spread.
-- 1Biii and 2C: run the clients under MPS so that their kernels overlap, and find out whether `vmemd` can set MPS limits per client.
-- 1Bv: non-blocking `evict` and `prefetch`. The copy can run on a stream, but the swap of the backing is a host call that no event can order, so the app would need a `wait(p)`.
-- 1Bvi and 1Bvii: broker policies (quotas, fairness), then per-block content hashing to share identical blocks across processes.
-- 1Bviii: more than two locations (NUMA nodes, GPUs), per-tenant priority, `cudaMemAdvise` in the `uvm` backend, and address ranges reserved up front.
-- 3A: a KV-cache-style workload, where requests grow and free their own blocks and idle requests are evicted and later prefetched.
-- Not yet measured: the time each broker round trip costs, and how far a real app's context overhead strays from the 100 MiB estimate.
 
 ## How it works
 
@@ -47,25 +35,58 @@ src/libvmem.cuh     the allocator: pools, synchronization, public API (header on
 src/backend.h       backend interface and shared types (Loc, Status, Link, Chunk)
 src/backends/       one header per backend: cuda.h, uvm.h, vmem.h
 src/protocol.h      vmemd wire messages, shared by the vmem backend and the daemon
+daemon/             vmemd broker: vmemd.cpp, example config vmemd.toml, design in README.md
 tests/              test1.cu, test2.cu (first argument = backend: c cuda, u uvm, v vmem, d vmem with vmemd); utils.cuh helpers;
                     workload.cuh (churn, gemm, image: the work of bin/worker)
 tests/daemon/       tests driven by Python checkers: state_*, pair_*, worker.cu + workers_check.py (stress and workloads); harness.py shared
 tests/data/         small base images (PGM) and make_images.py; the image workload tiles them up to big images
-daemon/             vmemd broker: vmemd.cpp, example config vmemd.toml, design in README.md
+tests/repeat.sh     repeated four-process runs behind tests/RESULTS.md
 analysis/           memory traces (CSV) and plots from make trace-all
+torch/              torch-vmem, a PyTorch allocator on these backends (own README)
 bin/                build output (not tracked)
 ```
 
+### Requirements
+
+- An NVIDIA GPU whose driver supports VMM on both device and host NUMA memory; the `vmem` backend checks both at `init` and fails otherwise. We use an RTX 4050 Laptop (compute capability 8.9) with driver 580.
+- CUDA 13.0 (`nvcc` 13.0.88) and a host compiler with C++20 for `vmemd`.
+- Python 3 for the daemon and workload tests; `nvidia-smi` for `scripts/memtrace.py`; `matplotlib` for `scripts/memplot.py`.
+
 ### Build and run
 
+Run these from `libvmem/`. Everything builds into `bin/`.
+
 ```
-make test N=1c         # bin/test1 c; also 1u, 1v, 1d, 2c, 2u, 2v, 2d (d = vmem with vmemd); make test-unit runs all eight
-make stress            # four processes of random calls against one vmemd
-make test-daemon       # test-state (one client), test-pair (two at once), stress, test-workers-gemm, -image and -mix (four processes each)
 make daemon            # build bin/vmemd
+make test N=1c         # bin/test1 c; also 1u, 1v, 1d, 2c, 2u, 2v, 2d (d = vmem with vmemd)
+make test-unit         # all eight
+make test-daemon       # test-state, test-pair, stress, test-workers-gemm, -image and -mix; stops at the first failure
+make trace-all         # memory traces of the workload tests on every backend, then plots in analysis/
+make clean             # remove bin/
 ```
 
-The tests and what each one checks are in [`tests/README.md`](tests/README.md), and their measured results in [`tests/RESULTS.md`](tests/RESULTS.md). The daemon design is in [`daemon/README.md`](daemon/README.md).
+`make test-unit`, `make test-state`, `make test-pair` and `make stress` each take a few seconds. The workload tests fill the GPU; the four-process GEMM run alone takes about 21 s. [`tests/README.md`](tests/README.md) describes every test, and [`tests/RESULTS.md`](tests/RESULTS.md) has the measured results. The daemon design is in [`daemon/README.md`](daemon/README.md).
+
+To use libvmem in your own program, add `-Isrc` and link `-lcuda`, as the makefile does:
+
+```
+nvcc -std=c++20 -O2 -arch=native -Isrc app.cu -o app -lcuda
+bin/vmemd --config daemon/vmemd.toml &     # optional: without it the vmem backend runs in local mode
+VMEM_BACKEND=vmem ./app
+```
+
+### Configuration
+
+| Name | Where | Meaning |
+|---|---|---|
+| `VMEM_BACKEND` | environment | `vmem`, `uvm` or `cuda`; overrides `Config::backend` |
+| `VMEM_DAEMON` | environment | `vmemd` socket path; overrides `Config::daemon` (default `/tmp/vmemd.sock`) |
+| `VMEM_HOST_POOL_MIB` | environment | `vmem` only: MiB of freed pinned host memory to keep for reuse (default 0, off) |
+| `ARCH` | make | GPU architecture flag (default `-arch=native`), e.g. `make ARCH=-arch=sm_89` |
+| `N`, `ARGS` | make | test number and backend letter for `make test`; extra options for the Python checkers |
+| `BACKEND`, `TRACE_ARGS` | make | backend for `make trace-*`; options passed to `scripts/memtrace.py` |
+
+The broker's limits come from its config file; see [`daemon/README.md`](daemon/README.md#configuration).
 
 ### API
 
@@ -89,7 +110,7 @@ vmem::shutdown();                            // also runs at exit
 
 `alloc` and `free` do not take hints. Instead, we add two calls, `evict(p)` and `prefetch(p)`, which move one large allocation right away. `libvmem.cuh` first calls `cuCtxSynchronize`, then asks the backend to `move` the chunk. The address stays the same and the data is kept. By calling a hint, the app promises that `p` is idle. Small objects share chunks with each other, so they never move.
 
-Hints block until the copy is done. We plan to add non-blocking hints (tracker 1Bv). The copy itself can run on its own stream, but swapping the old backing for the new one (`cuMemUnmap` + `cuMemMap`) is a host call that no event or stream can order. The app would therefore have to call `wait(p)` before it touches `p` again.
+Hints block until the copy is done. We plan to add non-blocking hints. The copy itself can run on its own stream, but swapping the old backing for the new one (`cuMemUnmap` + `cuMemMap`) is a host call that no event or stream can order. The app would therefore have to call `wait(p)` before it touches `p` again.
 
 A hint never fails the program. It returns a `Status`, and for anything other than `Ok` the chunk stays where it was:
 
@@ -135,3 +156,12 @@ On `uvm` the driver decides where pages live. `where()` therefore reports the la
 - libvmem is single-threaded.
 - `libvmem.cuh` calls `cuCtxSynchronize` (on the current context) before every backend `move` and `destroy`, so memory never moves or disappears under a running kernel.
 - When the app calls `evict(p)` or `prefetch(p)`, it promises that `p` is idle.
+
+## Open work
+
+- Run the clients under MPS so that their kernels overlap, and find out whether `vmemd` can set MPS limits per client.
+- Non-blocking `evict` and `prefetch` (see Hints above).
+- Broker policies (quotas, fairness), then per-block content hashing to share identical blocks across processes.
+- More than two locations (NUMA nodes, GPUs), per-tenant priority, `cudaMemAdvise` in the `uvm` backend, and address ranges reserved up front.
+- A KV-cache-style workload, where requests grow and free their own blocks and idle requests are evicted and later prefetched.
+- Not yet measured: the time each broker round trip costs, and how far a real app's context overhead strays from the 100 MiB estimate.

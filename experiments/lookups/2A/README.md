@@ -1,10 +1,18 @@
-# 2A probes: compute sharing and VMM under MPS / green contexts
+# Compute sharing probes (MPS, green contexts, VMM)
 
-Scratch.
+These probes check whether several processes or contexts can run kernels at the same time on this GPU, and whether VMM calls work in each setting: alone, under MPS, and with green contexts. They are scratch code. A summary of the findings is in `notes/compute-sharing.md`.
 
-Build: `nvcc -O2 -std=c++17 -arch=sm_89 spatial.cu -o spatial -lcuda`
+`spatial.cu` is the only file. Every kernel records `%globaltimer` (a device-wide ns clock, comparable across processes) and `%smid` per block, so overlap between processes is read off the device clock instead of wall time.
 
-Modes:
+## Build
+
+```
+nvcc -O2 -std=c++17 -arch=sm_89 spatial.cu -o spatial -lcuda
+```
+
+Use `-arch=native` or your GPU's `sm_XX` on other machines. The VMM modes use device 0 and the host NUMA node closest to it.
+
+## Modes
 
 ```
 ./spatial work <iters> <blocks> [green_sms]   # fixed-work kernel; prints device-clock interval and SM ids
@@ -23,7 +31,7 @@ Modes:
 
 ## Runs
 
-Without MPS:
+The comments give the result observed on the RTX 4050 Laptop. Without MPS:
 
 ```
 ./spatial work 250000000 4                                     # alone, ~450 ms
@@ -35,7 +43,7 @@ Without MPS:
 (./spatial work 1600000000 4 & sleep 1.5; ./spatial fault & wait)          # B survives
 ```
 
-With MPS (user-local daemon; the pipe path must be short, unix sockets cap at 108 chars):
+With MPS, using a user-local daemon. The pipe path must be short, because unix socket paths are capped at 108 characters.
 
 ```
 mkdir -p /tmp/mpsp /tmp/mpsl
@@ -55,3 +63,12 @@ CUDA_MPS_PINNED_DEVICE_MEM_LIMIT="0=128M" ./spatial hostalloc 256    # succeeds:
 for i in 1 2 3 4; do ./spatial hold 30 >/dev/null & sleep 3; nvidia-smi --query-gpu=memory.used --format=csv,noheader; done; wait
 echo quit | nvidia-cuda-mps-control                              # stop the daemon
 ```
+
+## Findings
+
+- Without MPS, kernels from different processes take turns on the GPU, even when SMs are free. Under MPS they run at the same time.
+- Green contexts split SMs inside one process. Across processes they help only under MPS, where they isolate SM groups.
+- VMM works under MPS: device and host backing, remap, and handle export/import.
+- `CUDA_MPS_PINNED_DEVICE_MEM_LIMIT` limits VMM device memory but not `HOST_NUMA` memory.
+- Under MPS, one client's illegal access kills every client, busy or idle. Without MPS, the other process survives.
+- Remapping a buffer while a kernel reads it crashes the kernel. Unrelated kernels keep running during a remap.

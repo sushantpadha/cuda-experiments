@@ -1,4 +1,4 @@
-// Tracker 2B probe: per-launch working-set inference from kernel arguments.
+// Probe: per-launch working-set inference from kernel arguments.
 // LD_PRELOAD shim. Hooks cudaMalloc/cudaFree to know allocations, and
 // cudaLaunchKernel to scan each launch's parameters for pointers that land in
 // a known allocation. Parameter layout comes from cuFuncGetParamInfo (no
