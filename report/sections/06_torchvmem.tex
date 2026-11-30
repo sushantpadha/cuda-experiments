@@ -187,7 +187,7 @@ The \code{vmem} backend pins host memory on every evict. Each evict creates a ne
 
 \paragraph{Overview.} We ask two questions. Can a program that does not fit in VRAM run as fast as hand-written offload in PyTorch when it moves tensors with our calls (objective 3)? And how much host memory does each approach use? We answer them with inference over a chain of large layers, which runs the same operations in every pass and reads its weights in a fixed order. \Cref{sec:next-rule} extends this to training and other workloads.
 
-\paragraph{Setup.} We ran on the laptop described in \cref{app:setup}. Each configuration ran 4 times, and runs of one configuration differed by less than 2\%; we report medians. Unit tests check allocation, reuse across streams and moves on all three backends.
+\paragraph{Setup.} We ran on the laptop described in \cref{app:setup}. Each configuration ran 4 times, and runs of one configuration differed by less than 2\%; we report medians. Unit tests check allocation, reuse across streams and moves on all three backends. \Cref{app:repo} lists the tests and the benchmark scripts.
 
 \paragraph{Task.} The model is a chain of 64 fp16 matrix multiplies, each with one $8192 \times 8192$ weight (\SI{128}{\mebi\byte}, \SI{8}{\gibi\byte} in all). One pass multiplies an input of 4096 tokens through all layers. VRAM holds 38 layers, and the configurations with moves stream the other 26 (\SI{3.3}{\gibi\byte}) through it. We compare:
 

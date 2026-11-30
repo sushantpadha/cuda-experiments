@@ -43,7 +43,7 @@ static void unmap_chunk(size_t idx) {
 
 // bump-allocate `len` bytes from shared state, tag on the GPU, record the entry
 static void alloc_and_tag(SharedState* st, uint64_t len, uint32_t tag, int pid) {
-    pthread_mutex_lock(&st->lock);                 // ponytail: one global lock
+    pthread_mutex_lock(&st->lock);                 // simplification: one global lock
     uint64_t off = st->bump;
     if (off + len > st->total_bytes) { pthread_mutex_unlock(&st->lock); die("segment OOM"); }
     st->bump += len;

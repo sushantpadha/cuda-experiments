@@ -1,170 +1,145 @@
 # torch-vmem
 
-torch-vmem makes `libvmem` the CUDA allocator of an unmodified PyTorch program. This README tells how it was built, in three phases. Each phase solves one problem, adds one piece of code, and has one test that proves it works. Read them in order; each builds on the last.
+torch-vmem makes `libvmem` the CUDA allocator of an unmodified PyTorch program. It plugs in through PyTorch's `CUDAPluggableAllocator`, so neither PyTorch nor the model code changes. On top of allocation it adds three calls, `touch`, `evict` and `prefetch`, that move a tensor's memory between VRAM and pinned host memory at points the script chooses. A tensor keeps its address through a move, and a tensor on host stays usable: kernels read it over PCIe, slower but correct.
 
-The plan, the hypotheses and the design choices are in [`notes/pytorch-plan.md`](../../notes/pytorch-plan.md). Tracker items: 6B (allocator), 6C (safe remap points), 6D (`rebalance` call), 6E (workload study).
+PyTorch suits this because it knows, on the host and before each op is queued, which tensors the op reads and writes. A general CUDA program never says. We want to test three things against plain PyTorch:
 
-## Why we are doing this
+- VRAM plus host memory lets a job run that would otherwise run out of memory.
+- Evicting after last use and prefetching before next use makes it faster, also faster than UVM given the same hints.
+- With several processes, `vmemd` coordinating all of them beats each acting alone.
 
-`libvmem` showed that VMM chunks can live in VRAM or in pinned host memory, and that a chunk on host stays usable: kernels read it over PCIe, slower but correct. What `libvmem` could not know is which memory a kernel will touch next. A general CUDA program never says.
-
-PyTorch does say. Before each op runs, PyTorch knows on the host which tensors the op reads and writes. So if PyTorch allocates from `libvmem`, we can move tensors to host after their last use and back before their next one. That gives us three things to test against plain PyTorch:
-
-- H1: VRAM plus host memory lets a job run that would otherwise run out of memory.
-- H2: smart evict and prefetch makes it faster, including faster than UVM given the same hints.
-- H3: with several processes, `vmemd` coordinating all of them beats each acting alone.
-
-We built the machinery in three phases. None of them contains a real policy yet. Next come safe remap points and a generic `rebalance` call (see Next steps).
+So far only the first is measured, on one benchmark (`bench/README.md`). No automatic policy exists yet: moves happen only where the script calls them. The plan and hypotheses are in [`notes/pytorch-plan.md`](../../notes/pytorch-plan.md).
 
 ## Setup
 
-You need the venv with PyTorch 2.14 built for CUDA 13.0 in `torch/.venv`:
+You need an NVIDIA GPU, CUDA 13.0 (`nvcc` on `PATH`), Python 3.12 and [uv](https://docs.astral.sh/uv/). We tested on an RTX 4050 Laptop (6 GB), driver 580, Ubuntu 24.04. PyTorch 2.14.0 built for CUDA 13.0 goes into an untracked venv at `libvmem/torch/.venv`, which the makefile and the scripts expect:
 
 ```
 cd libvmem
 uv venv torch/.venv --python 3.12
-uv pip install --python torch/.venv/bin/python torch numpy --index-url https://download.pytorch.org/whl/cu130
+uv pip install --python torch/.venv/bin/python torch==2.14.0 numpy --index-url https://download.pytorch.org/whl/cu130
+```
+
+`torch` is the only package the code imports. `numpy` only silences PyTorch's warning when it is missing. To use another Python with PyTorch, pass `PY=/path/to/python` to `make`.
+
+## Build and test
+
+```
+cd libvmem
 make torch          # builds bin/libtorchvmem.so from torch/alloc.cpp
-make test-torch     # 6 tests x 3 backends (tests/), about a minute
+make test-torch     # 6 tests on the cuda, uvm and vmem backends, about a minute
 ```
 
-`VMEM_BACKEND=vmem|uvm|cuda` picks the backend (default `vmem`). `VMEM_DAEMON` sets the `vmemd` socket (default `/tmp/vmemd.sock`). With no broker running, `vmem` works alone in local mode. `VMEM_HOST_POOL_MIB` (default 0, off) lets the `vmem` backend keep that much released pinned host memory for reuse, so an evict does not pin new memory each time.
+The `.so` links `libc10` from the venv's PyTorch (with an rpath to it), so rebuild it after you change the PyTorch version. Running the tests is described in `tests/README.md`.
 
-## Phase 1: PyTorch runs on libvmem
+## Use it in a program
 
-**Problem.** PyTorch must allocate every CUDA tensor from `libvmem`, without changes to PyTorch or to the model code.
-
-**What we added.** PyTorch lets you swap its allocator for two C functions through `CUDAPluggableAllocator`. We wrote them in `alloc.cpp` and load them in `torchvmem.install()`:
+Call `install()` before the first CUDA tensor exists:
 
 ```python
+import sys
+sys.path.insert(0, "libvmem/torch")     # where torchvmem.py lives
 import torchvmem as tv
-tv.install()                 # before the first CUDA tensor
-model = MyModel().cuda()     # every CUDA tensor now comes from libvmem
+
+tv.install()                            # loads ../bin/libtorchvmem.so next to torchvmem.py
+model = MyModel().cuda()                # every CUDA tensor now comes from libvmem
 ```
 
-`install()` is two PyTorch calls. To load the `.so` by hand (for example to pass your own path), do the same:
+`install(so)` takes another path to the `.so`. It runs two things: PyTorch's `change_current_allocator(CUDAPluggableAllocator(so, "vmem_alloc", "vmem_free"))`, and a `ctypes` load of the same `.so` for the extra calls. You can make the PyTorch call yourself, but then `touch`, `evict` and the rest are not bound.
 
-```python
-import torch
-so = "libvmem/bin/libtorchvmem.so"   # built by `make torch`
-torch.cuda.memory.change_current_allocator(
-    torch.cuda.memory.CUDAPluggableAllocator(so, "vmem_alloc", "vmem_free"))
-```
-
-This must run before the first CUDA allocation. The `tv.touch`, `tv.evict` and `tv.prefetch` calls still need `install()`, since it also binds the extra C functions.
-
-The allocator reuses the `libvmem` backends (`../src/backends/`) as they are, but not the older `../src/libvmem.cuh`. That one has no caching and no idea of streams.
-
-- A tensor larger than 1 MiB gets its own backend chunk, rounded up to 2 MiB. Only these chunks can move later.
-- A tensor of 1 MiB or less gets a power-of-two slot inside a shared 2 MiB chunk. Slots never move.
-- Free puts the block in a cache, and the next tensor of that size reuses it. Without the cache, every tensor would cost a `cuMemCreate` call (0.2 to 0.6 ms).
-- The cache keeps at most `VMEM_CACHE_MIB` of large blocks (default 512). Above that, free destroys cached blocks whose work is done, so a tenant does not hold idle VRAM forever. `tv.trim()` drops all of them.
-- When the backend runs out of memory, the allocator destroys the cached large chunks and tries once more. If that fails too, it throws `c10::OutOfMemoryError`, which Python sees as `torch.OutOfMemoryError`. PyTorch does not check the pointer for null, so the `.so` links `libc10` from the venv to throw it.
-- The `vmem` backend does not fail when VRAM is full; it places the chunk on host. So when a new chunk lands on host while cached chunks exist, the allocator drops the cache and tries again for the device.
-- One mutex guards everything, because the autograd thread allocates too.
-
-**Tests.**
-
-- `tests/test_basic.py` checks the allocator on one stream: 200 small tensors in shared chunks keep their own values, a view finds its block, a freed block goes to the next tensor of its size, and a 1 TiB request raises `torch.OutOfMemoryError`.
-- `tests/test_train.py` trains a small MLP for 5 steps on the GPU and on the CPU. The losses must match (0.517937 vs. 0.517936), and a second run must give the same loss and not grow the live bytes.
-- `tests/test_cache.py` frees twenty large tensors of different sizes with a 64 MiB cap. The cache must stay near the cap, and `tv.trim()` must empty it. Then it frees a tensor while adds on it are still queued on a side stream and trims: the trim must wait for the adds, or the next synchronize reports an illegal address.
-- `tests/test_spill.py` (`vmem` only) fills most of the VRAM with one tensor, frees it, and asks for a slightly smaller one. The new tensor must land on the device, not on host. It fails without the retry.
-
-## Phase 2: reuse without stalls
-
-**Problem.** PyTorch frees a tensor on the host as soon as its last reference dies. Kernels that use it may still be queued on the GPU. Handing that memory to a new tensor too early corrupts data. Waiting for the whole GPU on every free is safe but drains the GPU queue each time.
-
-**What we added.** One CUDA event per block, plus a flag, `recorded`, that says the event covers all work queued on the block.
-
-- At free, we record the event on the tensor's stream. If the block already had a recorded event, for example from a touch on another stream, the free stream first waits for it, so the new event covers both streams.
-- Reuse from the cache makes the new tensor's stream wait for the event on the GPU (`cudaStreamWaitEvent`). The host never blocks. After reuse the block is no longer `recorded`: the old owner's event says nothing about the new owner's work.
-- Destroying a cached chunk waits for that chunk's event only, not for the whole device.
-
-We also changed the `vmem` and `uvm` backends to copy on their own non-blocking stream, so a move does not wait for unrelated work on PyTorch's default stream.
-
-**Test: `tests/test_streams.py`, cases 1 and 2.** A side stream queues 1000 slow adds on a tensor, the tensor is freed, and the main stream gets the same memory and fills it with -1. Any add that lands after the fill shows up in the new tensor. The test runs this twice: once with the tensor freed on the side stream, and once with it allocated and freed on the main stream but used and touched on the side stream. We checked that the second case fails without the touch.
-
-## Phase 3: manual moves
-
-**Problem.** A script should be able to say "move these tensors now" at chosen points, and the move must be safe. Moving a chunk while a queued kernel still uses it crashes that kernel or loses its writes.
-
-**What we added.** Three calls in `torchvmem.py`:
-
-- `tv.touch(*tensors)` marks the tensors as last used at this point: it records the block's event on the current stream. Like free, it first makes the stream wait for an earlier recorded event, so a touch on a second stream still covers the first.
-- `tv.evict(t)` and `tv.prefetch(t)` wait on the host for that block's event, then move the chunk to host or to the device. Without a touch since the tensor was allocated, they wait for the whole GPU instead, which is safe but slower. The call returns when the chunk is at its target, so no new event is needed after a move.
+To move memory by hand, touch the tensors after their last queued use, then evict them, and prefetch them before the next use:
 
 ```python
 y = model_a(x)
 tv.touch(*model_a.parameters())                 # A's last use is queued
 for p in model_a.parameters(): tv.evict(p)      # waits up to the touch, then moves
-z = model_b(y)                                   # B runs while A sits on host
+z = model_b(y)                                  # B runs while A sits on host
 for p in model_a.parameters(): tv.prefetch(p)   # bring A back before its next use
 ```
 
-Call `touch` after the last op that uses the tensors is queued, not before. A touch placed too early lets the move run under a kernel that still uses the block.
+Call `touch` after the last op that uses the tensors is queued. A touch placed too early lets the move run under a kernel that still uses the block. Without any touch, a move waits for the whole GPU, which is safe but slower.
 
-`tv.evict(p)` and `tv.prefetch(p)` take a tensor or an address. They return `tv.OK`, `tv.NO_MEMORY` (no room, or `vmemd` refused), `tv.UNSUPPORTED` (a small tensor, an unknown address, or the `cuda` backend) or `tv.FATAL`. `tv.block(p)` returns the block's base, size, location, last touch id and touch count. `tv.info()` returns the live, cached, device and host bytes.
+## Python API
 
-**Tests.**
+All calls are in `torchvmem.py`. `p` is a tensor or an address inside one.
 
-- `tests/test_moves.py` first evicts a 16 MiB tensor by hand, reads and writes it while it sits on host, prefetches it back, and checks the data. Small tensors must refuse to move. Then it queues 1000 adds on a tensor and evicts it at once, then 100 more adds and a prefetch, once without a touch and once with one. No add may be lost.
-- `tests/test_streams.py`, case 3, queues the adds on a side stream and touches there; the evict from the main thread must still wait for them. Case 4 moves an idle tensor while the main stream is busy with adds on another one; the main stream must still be busy when the move returns, so a move waits for its own block only.
-- `tests/test_train.py` also trains for 5 steps while touching and evicting the first layer's weight after each step and prefetching it before the next. The loss must equal the loss without moves exactly, and every move must succeed.
+| Call | What it does |
+|---|---|
+| `install(so=SO)` | Makes the `.so` PyTorch's CUDA allocator and binds the calls below. Must run before the first CUDA allocation. |
+| `touch(*ps)` | Records each block's event on the current stream: "last used here". If the block already had an event, the stream first waits for it, so a touch on a second stream covers both. |
+| `evict(p)` | Waits on the host for the block's event (or the whole GPU if never touched), moves the chunk to pinned host memory, returns when done. |
+| `prefetch(p)` | The same, back to the device. |
+| `trim()` | Destroys all cached large chunks, after their last queued work finishes. |
+| `info()` | Bytes as a dict: `live` tensors, `cached`, backend memory on `device` and on `host` (-1 if the backend cannot tell). |
+| `block(p)` | The block holding `p`: `base`, `size`, `loc` (`"device"` or `"host"`), `last_op` (last touch id), `uses` (touch count). `None` if the block is not ours. |
 
-We checked that the wait tests fail when the allocator is broken on purpose: with no wait before a move or a destroy, `test_moves`, `test_streams` and `test_cache` end in an illegal address; with a whole-device wait before every move, case 4 fails.
+`evict` and `prefetch` return `tv.OK` (0), `tv.NO_MEMORY` (1: no room, or `vmemd` refused), `tv.UNSUPPORTED` (2: a small tensor, an unknown address, or the `cuda` backend) or `tv.FATAL` (4).
 
-## Reference
+## Environment variables
 
-### Files
+The allocator reads these at the first CUDA allocation, so set them before it.
 
-| File | Phase | What it is |
+| Variable | Default | Meaning |
 |---|---|---|
-| `alloc.cpp` | 1-3 | The allocator, built into `bin/libtorchvmem.so` |
-| `torchvmem.py` | 1, 3 | `install()`, `touch`, `evict`, `prefetch`, `block`, `info`, `trim` |
-| `tests/` | 1-3 | One script per behaviour; table in `tests/README.md` |
-| `bench/` | 1-3 | Inference on a model bigger than VRAM, the quiet-machine run scripts and results; see `bench/README.md` |
-
-### Backends
+| `VMEM_BACKEND` | `vmem` | `vmem`, `uvm` or `cuda` (table below). |
+| `VMEM_CACHE_MIB` | 512 | Most large-block bytes the cache keeps. Above it, a free destroys idle cached blocks. |
+| `VMEM_HOST_POOL_MIB` | 0 (off) | `vmem` only: keep this much freed pinned host memory for reuse, so an evict does not pin new memory each time. |
+| `VMEM_DAEMON` | `/tmp/vmemd.sock` | `vmemd` socket. With no broker running, `vmem` works alone in local mode. |
 
 | `VMEM_BACKEND` | Memory | Moves |
 |---|---|---|
 | `cuda` | `cudaMalloc` | none |
 | `uvm` | `cudaMallocManaged` | `cudaMemPrefetchAsync`; the driver also moves pages on faults |
-| `vmem` | VMM chunks in VRAM or pinned host memory, placed by `vmemd` if one runs | backing swap; a host chunk stays mapped and kernels read it over PCIe |
+| `vmem` | VMM chunks in VRAM or pinned host memory, placed by `vmemd` if one runs | backing swap under the same address; a host chunk stays mapped |
 
-### Limits
+To run under the broker, build and start it first (`make daemon`, then `bin/vmemd --config daemon/vmemd.toml`). See `../daemon/README.md`.
 
-- `tensor.record_stream()` is ignored. PyTorch exposes that hook only in C++, and we decided against a C++ extension. A touch on the second stream covers the case.
+## How the allocator works
+
+The allocator (`alloc.cpp`) reuses the `libvmem` backends in `../src/backends/` as they are. It does not use `../src/libvmem.cuh`, which has no caching and no notion of streams.
+
+- A tensor larger than 1 MiB gets its own backend chunk, rounded up to 2 MiB. Only these chunks can move.
+- A tensor of 1 MiB or less gets a power-of-two slot in a shared 2 MiB chunk. Slots never move, and their chunks are never destroyed.
+- A freed block goes to a cache, and the next tensor of that size reuses it. Without the cache, every tensor would cost a `cuMemCreate` call (0.2 to 0.6 ms).
+- When the backend runs out of memory, the allocator destroys the cached large chunks and tries once more. If that fails, it throws `c10::OutOfMemoryError`, which Python sees as `torch.OutOfMemoryError`. PyTorch does not check the returned pointer for null, which is why the `.so` links `libc10`.
+- The `vmem` backend does not fail when VRAM is full; it places the chunk on host. So when a new chunk lands on host while the cache holds chunks, the allocator drops the cache and tries again for the device.
+- One mutex guards all state, because the autograd thread allocates too.
+
+PyTorch frees a tensor on the host as soon as its last reference dies, while kernels that use it may still be queued. Each block therefore has one CUDA event and a flag, `recorded`, that says the event covers all work queued on the block.
+
+- A free records the event on the tensor's stream, after waiting for any earlier recorded event, so the event covers every stream that touched the block.
+- Reuse from the cache makes the new tensor's stream wait for the event on the GPU (`cudaStreamWaitEvent`). The host never blocks. After reuse the block is no longer `recorded`.
+- A move or a destroy waits on the host for that block's event only, or for the whole device if the block is not `recorded`.
+- The `vmem` and `uvm` backends copy on their own non-blocking stream, so a move does not wait for unrelated work on PyTorch's default stream.
+
+## Benchmark
+
+`bench/` runs inference on an 8 GiB model on the 6 GB GPU and compares torch-vmem with PyTorch's own offload and with UVM. How to run it and the measured results are in `bench/README.md`.
+
+## Files
+
+| File | What it is |
+|---|---|
+| `alloc.cpp` | The allocator, built into `../bin/libtorchvmem.so` |
+| `torchvmem.py` | `install`, `touch`, `evict`, `prefetch`, `trim`, `info`, `block` |
+| `tests/` | One script per behaviour; see `tests/README.md` |
+| `bench/` | Inference on a model larger than VRAM, run scripts and results; see `bench/README.md` |
+
+## Limitations
+
+- Only device 0 and eager mode. `torch.compile`, CUDA graphs and NCCL are untested.
+- `tensor.record_stream()` is ignored, because PyTorch exposes that hook only in C++ and we chose not to build a C++ extension. A `touch` on the second stream covers the case.
 - A move is only as safe as its touch: touch after the last queued use, or not at all.
-- Small-tensor chunks are never destroyed, and small tensors never move.
-- A cached chunk keeps its location, so a new tensor can get a host chunk from the cache and stay there.
+- Small tensors never move, and their chunks are never freed.
+- A cached chunk keeps its location, so a new tensor can get a host chunk from the cache and stay on host.
 - In local mode (no `vmemd`) nothing caps pinned host memory. A model much larger than VRAM spills until the OOM killer stops it. Run anything that spills under `vmemd` with `dram_limit_mib` set in its config.
 - `torch.cuda.memory_allocated()` and the other memory stats fail with a pluggable allocator. Use `tv.info()` or `scripts/memtrace.py`.
 - Every large tensor is rounded up to 2 MiB.
-- Only device 0, eager mode. `torch.compile`, CUDA graphs and NCCL are untested.
 
-## Next steps
+## Not done yet
 
-Implementation:
-
-- [ ] Safe remap points (6C): moves that run only when no queued kernel uses the block, called by hand. First choice: a two-phase move that copies without blocking and swaps at a later call. See `NEXT.md`.
-- [ ] A generic `rebalance` call (6D) on top of 6C: on memory pressure, move idle blocks towards a device budget, with the rule that picks blocks plugged in.
-- [ ] Prefer device blocks when a new tensor takes a block from the cache.
-- [ ] Benchmark manual moves on a two-phase workload: no moves, moves without touch, moves with touch, and the same script on `uvm`.
-- [ ] Later (6F): a smart rule for `rebalance`, from the workload study (6E), and the same hints on the `uvm` backend as the baseline.
-
-Testing:
-
-- [ ] Run the tests with `vmemd` running (`make daemon`, then `bin/vmemd --config daemon/vmemd.toml`), including a refused move.
-- [ ] Add a model larger than VRAM: native PyTorch runs out of memory, `vmem` spills to host and finishes.
-- [ ] Test running out of memory with a full cache: the allocator must trim and retry.
-
-Benchmarking (6B):
-
-- [x] A model that does not fit: inference on an 8 GiB model (`bench/`). With hints and a host pool, `vmem` is 1.3% behind PyTorch's own offload and ties `uvm` at 40% less DRAM.
-- [ ] A script that fits in VRAM, to measure overhead.
-- [ ] Sweep the token count to cover the copy-bound side, and start the first prefetch of a pass early in `bench/infer.py`.
-- [ ] Run every case that spills under `vmemd` with a DRAM limit (`dram_limit_mib` in `daemon/vmemd.toml`); local mode has no host cap.
-- [ ] Set `VMEM_CACHE_MIB` per run and record it: a small cap returns memory sooner but recreates chunks every iteration.
-- [ ] Compare native PyTorch, native with `PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True`, and torch-vmem on `cuda`, `uvm`, `vmem`, and `vmem` with `vmemd`.
-- [ ] Record iteration time, peak VRAM, peak pinned DRAM and the 2 MiB rounding waste. Run each case 5 times and report the median and range.
+- Moves that run only once no queued kernel uses the block, so a script does not need exact touch points. The first idea is a two-phase move that copies without blocking and swaps the backing at a later call.
+- A `rebalance` call that, on memory pressure, moves idle blocks towards a device budget, with a pluggable rule for picking blocks. Then a smarter rule, and the same hints on the `uvm` backend as a baseline.
+- Preferring device blocks when a new tensor takes a block from the cache.
+- Running the tests under `vmemd`, including a refused move, and an out-of-memory test with a full cache.
+- More benchmarks: a token-count sweep that reaches the copy-bound side, runs under `vmemd` with a DRAM limit, and a comparison with `PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True`.

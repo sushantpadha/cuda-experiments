@@ -246,7 +246,7 @@ once without MPS, so their kernels took turns on the GPU. Each configuration
 ran 5 times in a rotated order, and we report the median. Before these runs,
 unit tests checked the allocator on every backend, and a stress test of four
 processes making random calls checked the data and the broker's counts after
-every call.
+every call. \Cref{app:repo} lists the tests and how to run them.
 
 We compare five configurations: \code{cuda} (\code{cudaMalloc}), \code{raw}
 (\code{cudaMallocManaged} without hints), \code{uvm} (managed memory, each hint

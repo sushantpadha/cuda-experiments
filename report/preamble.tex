@@ -85,6 +85,11 @@
 \captionsetup{font=small, labelfont=bf, labelsep=period, margin=1.5em, skip=6pt}
 \captionsetup[table]{position=top}
 \captionsetup[sub]{font=footnotesize, margin=0pt}
+% figure and subfigure captions in slightly grey text
+\definecolor{captiongray}{gray}{0.35}
+\DeclareCaptionFont{captiongray}{\color{captiongray}}
+\captionsetup[figure]{font+=captiongray}
+\captionsetup[subfigure]{font+=captiongray}
 \captionsetup[lstlisting]{font=small, labelfont=bf, labelsep=period, margin=1.5em}
 
 % Code Listings

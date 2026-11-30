@@ -4,22 +4,19 @@ ARCH     ?= -arch=native
 CXXFLAGS := -std=c++20 -O2 $(ARCH) -Isrc
 LDFLAGS  := -lcuda
 
-# src/ the library (header only), src/backends/ one header per backend, tests/ test programs, bin/ binaries
+# targets (details in README.md and tests/README.md):
 #   make daemon          build bin/vmemd (run: bin/vmemd --config daemon/vmemd.toml [--socket PATH] [--log PATH] [--debug])
-#   make test N=1c       build tests/test1.cu and run it on backend c (also 1u 1v 1d 2c 2u 2v 2d; see tests/README.md)
-#   make test-unit       all eight of those
-#   make stress          4 churn workers (random calls, checked after each) against one vmemd; ARGS="--workers 1 --backend cuda" etc.
-#   make test-state      one client against vmemd, scenario by scenario (tests/daemon/state_check.py + bin/state_client)
-#   make test-pair       two clients against one vmemd at once (tests/daemon/pair_check.py + bin/pair_client)
-#   make test-workers-gemm / -image / -mix   4 worker processes against one vmemd: matrix multiply, image sharpen, or
-#                        both in turn (tests/daemon/workers_check.py + bin/worker; ARGS passes options, e.g. --backend raw)
-#   make test-daemon     test-state, test-pair, stress, test-workers-gemm, -image, -mix in that order; stops at the first failure
-#   make trace-gemm / trace-image / trace-mix   one four-process test under scripts/memtrace.py: VRAM, DRAM and hints over time,
-#                        in analysis/WORKLOAD-BACKEND.csv and .events.csv; BACKEND=vmem|vmem-local|cuda|uvm|raw, TRACE_ARGS go to memtrace
-#   make trace-all       both workloads on every backend, then plot-traces
-#   make torch         build bin/libtorchvmem.so (torch-vmem v1, torch/alloc.cpp); make test-torch runs torch/tests/test_*.py;
-#                      BACKENDS=cuda,uvm,vmem and TESTS=basic,train,streams,moves,cache,spill pick a subset
-#   make plot-traces     analysis/{gemm,image,mix}.png (cuda left out), plus one WORKLOAD-BACKEND.png per run (scripts/memplot.py)
+#   make test N=1c       build tests/test1.cu and run it on backend c (also 1u 1v 1d 2c 2u 2v 2d); make test-unit runs all eight
+#   make test-state      one client against vmemd, scenario by scenario
+#   make test-pair       two clients against one vmemd at once
+#   make stress          4 churn workers against one vmemd; ARGS="--workers 1 --backend cuda" etc.
+#   make test-workers-gemm / -image / -mix   4 workers against one vmemd; ARGS passes options, e.g. --backend raw
+#   make test-daemon     test-state, test-pair, stress and the three workload tests; stops at the first failure
+#   make trace-gemm / -image / -mix   one workload test under scripts/memtrace.py -> analysis/WORKLOAD-BACKEND.csv;
+#                        BACKEND=vmem|vmem-local|cuda|uvm|raw, TRACE_ARGS go to memtrace
+#   make trace-all       every workload on every backend, then plot-traces
+#   make plot-traces     analysis/*.png from the trace CSVs (scripts/memplot.py)
+#   make torch           build bin/libtorchvmem.so; make test-torch runs torch/tests/test_*.py (see torch/README.md)
 N    ?= 1c
 ARGS ?=
 DEPS := $(wildcard src/*.h src/*.cuh src/backends/*.h tests/*.cuh)
@@ -83,19 +80,14 @@ test-state: bin/vmemd bin/state_client
 test-pair: bin/vmemd bin/pair_client
 	python3 tests/daemon/pair_check.py
 
-test-workers-gemm: bin/vmemd bin/worker
-	python3 tests/daemon/workers_check.py --workload gemm $(ARGS)
-
-test-workers-image: bin/vmemd bin/worker
-	python3 tests/daemon/workers_check.py --workload image $(ARGS)
-
-test-workers-mix: bin/vmemd bin/worker
-	python3 tests/daemon/workers_check.py --workload mix $(ARGS)
+test-workers-gemm test-workers-image test-workers-mix: test-workers-%: bin/vmemd bin/worker
+	python3 tests/daemon/workers_check.py --workload $* $(ARGS)
 
 # ---- memory over time (scripts/memtrace.py, scripts/memplot.py) ----
 BACKEND ?= vmem
 TRACE_BACKENDS := cuda raw uvm vmem-local vmem
-TRACE_ARGS ?=   # e.g. --interval 0.05
+# TRACE_ARGS: options for memtrace, e.g. --interval 0.05
+TRACE_ARGS ?=
 # workers print "hint moved|noop|refused UNIX_TIME" into /tmp/vmemd-WORKLOAD-*/workerN.out; record each one's time
 OUTS = /tmp/vmemd-$(1)-*/worker*.out
 HINTS = --event "hints moved=$(OUTS):^hint moved ([0-9.]+)" --event "hints noop=$(OUTS):^hint noop ([0-9.]+)" \

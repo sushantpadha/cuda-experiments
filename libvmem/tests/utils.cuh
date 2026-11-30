@@ -26,7 +26,7 @@ __global__ void fill_k(unsigned *p, size_t n, unsigned k) {
     for (size_t i = blockIdx.x * (size_t)blockDim.x + threadIdx.x; i < n; i += (size_t)gridDim.x * blockDim.x)
         p[i] = k * (unsigned)(i + 1);
 }
-// ponytail: one atomic per wrong word, slow if a whole large buffer is wrong; per-block counts if that matters
+// simplification: one atomic per wrong word, slow if a whole large buffer is wrong; per-block counts if that matters
 __global__ void check_k(const unsigned *p, size_t n, unsigned k) {
     for (size_t i = blockIdx.x * (size_t)blockDim.x + threadIdx.x; i < n; i += (size_t)gridDim.x * blockDim.x)
         if (p[i] != k * (unsigned)(i + 1)) atomicAdd(&d_bad, 1ull);

@@ -17,7 +17,7 @@
 #define MAX_CHUNKS  256
 #define MAX_ALLOCS  64
 
-// ponytail: bump allocator, no free; fixed-size tables; one global lock over the
+// simplification: bump allocator, no free; fixed-size tables; one global lock over the
 // whole struct. Fine for a demo. Upgrade path: real free list + per-region locks.
 struct SharedState {
     pthread_mutex_t lock;            // PTHREAD_PROCESS_SHARED, inited by owner

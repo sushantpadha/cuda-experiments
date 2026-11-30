@@ -1,4 +1,4 @@
-// Tracker 2B probe, take 2: same working-set inference as argshim.so, but
+// Probe, take 2: same working-set inference as argshim.so, but
 // injected through CUPTI (CUDA_INJECTION64_PATH) and attached to *driver* API
 // callbacks, so launches from libraries that bypass the runtime (cuBLAS, ...)
 // are seen too. No relink, no LD_PRELOAD.

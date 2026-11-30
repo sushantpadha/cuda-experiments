@@ -373,7 +373,7 @@ private:
     size_t gran_ = 0;
     bool auto_ = false;   // BackendConfig::auto_reconnect
     size_t used_[2] = {};   // indexed by Loc
-    // ponytail: exact-size match, never shrinks until exit; size it dynamically or add a call to free it if DRAM matters
+    // simplification: exact-size match, never shrinks until exit; size it dynamically or add a call to free it if DRAM matters
     std::multimap<size_t, CUmemGenericAllocationHandle> pool_;   // released host handles by size
     size_t pool_bytes_ = 0, pool_cap_ = 0;
     // ! changed in vmemd mode because we need to track handle, size, loc for Resync
