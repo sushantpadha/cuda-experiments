@@ -89,7 +89,7 @@ Figure: clip Table 4 "Systems for sharing GPU memory between processes" (report.
 
 - **Nixie**: swaps whole apps in and out of VRAM; **one app on the GPU at a time**.
 - **Prism**: grows and shrinks each model's memory on demand, **policies built for LLM serving only**.
-- **MSched, gpu_ext**: **extend the GPU driver** with scheduling and memory-placement policies.
+- **MSched**: **extends the GPU driver** with scheduling and memory-placement policies.
 - **UVM**: shares memory (classic oversubscription), but **the driver decides on demand** for every program.
 
 Note: References in Appendix A3.
@@ -314,7 +314,6 @@ Note: Moves placed by hand. Full table in Appendix A2.
 - Nixie: Efficient, Transparent Temporal Multiplexing for Consumer GPUs (OSDI '26)
 - Prism: Cost-Efficient Multi-LLM Serving via GPU Memory Ballooning (OSDI '26)
 - Towards Fully-fledged GPU Multitasking via Proactive Memory Scheduling (MSched; arXiv '25)
-- gpu_ext: Extensible OS Policies for GPUs via eBPF (arXiv '25)
 - In-Depth Analyses of Unified Virtual Memory System for GPU Accelerated Computing (SC '21)
 - Introducing Low-Level GPU Virtual Memory Management (NVIDIA blog, 2020)
 - Improving GPU Memory Oversubscription Performance (NVIDIA blog, 2021)

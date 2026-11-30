@@ -22,12 +22,19 @@ We set six goals for \torchvmem.
   \item Several PyTorch programs share VRAM and host memory without avoidable out-of-memory errors.
 \end{enumerate}
 
-This section covers goals 1 to 4. Goals 5 and 6 are future work (\cref{sec:next}).
+This section covers goals 1 to 4. Goals 5 and 6 are future work (\cref{sec:next}). For goal 1, a program adds a single call (\cref{lst:tv-use}).
 
 \subsection{Integrating \libvmem with PyTorch}
 \label{sec:tv-integration}
 
-PyTorch lets a program replace its CUDA allocator with two C functions, one to allocate and one to free~\citep{pytorch_cuda_semantics}. The functions live in a shared library that is loaded with \code{CUDAPluggableAllocator} and installed, before the first CUDA allocation. From then on, every CUDA tensor goes through these two functions. We chose this extension point because it needs no change to PyTorch and no change to the model code, apart from the installation step itself.
+PyTorch lets a program replace its CUDA allocator with two C functions, one to allocate and one to free~\citep{pytorch_cuda_semantics}. The functions live in a shared library that is loaded with \code{CUDAPluggableAllocator} and installed, before the first CUDA allocation. From then on, every CUDA tensor goes through these two functions. We chose this extension point because it needs no change to PyTorch and no change to the model code, apart from the installation step itself. \Cref{fig:tv-arch} shows where \torchvmem sits in a PyTorch process.
+
+\begin{figure}[!ht]
+\centering
+\resizebox{0.85\linewidth}{!}{\input{figures/tv-arch.tex}}
+\caption{\torchvmem in a PyTorch process. PyTorch sends every CUDA allocation to \torchvmem, and the program sends its hints to it directly. The \code{vmem} backend asks \vmemd, which serves all processes on the machine, where each new chunk goes.}
+\label{fig:tv-arch}
+\end{figure}
 
 % We found three gaps in this interface by reading its source~\citep{pytorch_pluggable_src} and by running it.
 
@@ -48,7 +55,24 @@ The library reuses the \code{cuda}, \code{uvm} and \code{vmem} backends of \libv
 
 We added these calls to test the basic mechanism, and a program has to call them by hand. A complete implementation would infer the uses of each tensor from PyTorch's operator dispatch, which names the tensors of every operation, and would decide by itself which chunks to move and when (\cref{sec:next}).
 
-A small Python module, \code{torchvmem}, wraps the library for programs. Its \code{install()} loads the library and installs it as PyTorch's allocator, so a program needs this one call before its first CUDA tensor. The module also exposes the extra calls on tensors directly: a program passes a tensor, and the module finds the tensor's address and current CUDA stream and hands them to the library.
+A small Python module, \code{torchvmem}, wraps the library for programs. Its \code{install()} loads the library and installs it as PyTorch's allocator, so a program needs this one call before its first CUDA tensor. The module also exposes the extra calls on tensors directly: a program passes a tensor, and the module finds the tensor's address and current CUDA stream and hands them to the library. \Cref{lst:tv-use} shows a program that uses both.
+
+\begin{pycode}[caption={A PyTorch program on \torchvmem. \code{tv.install()} is the only required change. The hints in the loop place the staggered moves of \cref{fig:tv-stagger}.}, label={lst:tv-use}]
+import torch, torchvmem as tv
+
+tv.install()                    # before the first CUDA tensor
+layers = [torch.nn.Linear(d, d, bias=False, device="cuda", dtype=torch.half)
+          for _ in range(L)]
+x = torch.randn(T, d, device="cuda", dtype=torch.half)
+
+for i, layer in enumerate(layers):
+    x = layer(x)                           # queue layer i
+    tv.touch(layer.weight)                 # its last use is now queued
+    if i > 0:
+        tv.evict(layers[i - 1].weight)     # layer i-1 to host memory
+    if i + 1 < L:
+        tv.prefetch(layers[i + 1].weight)  # layer i+1 back to VRAM
+\end{pycode}
 
 \subsection{Allocator design}
 \label{sec:tv-allocator}
