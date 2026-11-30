@@ -70,6 +70,9 @@
 # Only the built report is tracked; every other PDF (papers, slides, manuals) stays local.
 !report/report.pdf
 
+# report figures
+!report/figures/*.png
+
 # -------------------------
 # Notebooks
 # -------------------------
