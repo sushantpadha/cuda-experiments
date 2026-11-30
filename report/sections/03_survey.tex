@@ -14,14 +14,6 @@ The memory of the incoming application is staged through shared pinned host memo
 Once its data is back, the incoming application only checks the flag at each launch.
 Nixie therefore shares the GPU in time only, and it needs no hints from the application.
 
-% Screenshot: Nixie, Figure 2 (architecture overview), arXiv 2601.11743
-\begin{figure}[!ht]
-\centering
-\includegraphics[width=0.7\linewidth]{figures/nixie-architecture.png}
-\caption{Architecture of Nixie, with the shim in each application, the daemon with its scheduler queue, the GPU memory and the shared pinned host memory. Reproduced from Figure 2 of \citep{xu2026nixie}.}
-\label{fig:survey-nixie}
-\end{figure}
-
 \paragraph{Prism.}
 Prism targets the serving of many LLMs on shared GPUs, where most models are idle most of the time and traffic comes in bursts \citep{yu2026prism}.
 Fixed partitions leave the memory of idle models unused, and swapping whole models in and out causes long delays when requests interleave.
@@ -33,13 +25,24 @@ Each engine reserves a large range of virtual addresses, and kvcached maps physi
 It also enforces a memory limit for each model, and the limits of the other models shrink when a model is reactivated.
 Prism shares memory in time and in space, but it works inside LLM serving engines.
 
-% Screenshot: Prism, Figure 3 (system architecture and design overview), arXiv 2505.04021
-\begin{figure}[!ht]
-\centering
-\includegraphics[width=0.75\linewidth]{figures/prism-overview.png}
-\caption{Architecture of Prism, with the frontend, the global scheduler, the GPU groups, kvcached and the eviction of idle models to host memory. Reproduced from Figure 3 of \citep{yu2026prism}.}
-\label{fig:survey-prism}
-\end{figure}
+\begin{figure*}[!ht]
+    \centering
+
+    \begin{minipage}[t]{0.48\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]{figures/nixie-architecture.png}
+        \caption{Architecture of Nixie, with the shim in each application, the daemon with its scheduler queue, the GPU memory and the shared pinned host memory. Reproduced from Figure 2 of \citep{xu2026nixie}.}
+        \label{fig:survey-nixie}
+    \end{minipage}
+    \hfill
+    \begin{minipage}[t]{0.48\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]{figures/prism-overview.png}
+        \caption{Architecture of Prism, with the frontend, the global scheduler, the GPU groups, kvcached and the eviction of idle models to host memory. Reproduced from Figure 3 of \citep{yu2026prism}.}
+        \label{fig:survey-prism}
+    \end{minipage}
+
+\end{figure*}
 
 \paragraph{UVM.}
 UVM gives one pointer that is valid on the host and on the device, and the driver migrates pages on demand.

@@ -4,11 +4,11 @@
 \subsection{Idea}
 \label{sec:tr-idea}
 
-Our first design combined two ideas from the survey. Nixie moves the memory of unmodified applications between VRAM and host memory, but it shares the GPU in time only~\citep{xu2026nixie}. We wanted several applications to run at once, each with part of its memory in VRAM and the rest in pinned host memory. A manager would decide where each chunk lives, and the driver would schedule the kernels of all applications together under MPS.
+Our first design was inspired from Nixie and wanted it to work at smaller time granularity. Nixie moves the memory of unmodified applications between VRAM and host memory, but it shares the GPU in time, one process after another~\citep{xu2026nixie}. We wanted several applications to mutiplex at once, each with part of its memory in VRAM and the rest in pinned host memory. A manager would decide where each chunk lives, and the driver would schedule the kernels of all applications together under MPS.
 
 The planned mechanism had three parts. A shim, loaded into each application with \code{LD\_PRELOAD}, would intercept \code{cudaMalloc} and \code{cudaFree}. Each allocation would get a VMM range backed by chunks in VRAM or in pinned host memory (\cref{sec:bg-models}). The manager would then remap chunks between the two while the applications run, keeping each virtual address fixed so the application never sees a move.
 
-Before we built the shim and the manager, we tested the primitives they would rest on. These tests showed that the design cannot work in userspace.
+Before we built the shim and the manager, we tested the primitives they would rest on. These tests showed that the design cannot work without information of memory currently in use.
 
 \subsection{Primitives and the remap flaw}
 \label{sec:tr-flaw}
@@ -17,7 +17,7 @@ Before we built the shim and the manager, we tested the primitives they would re
 
 The primitives are a per-process C++ wrapper around the VMM driver calls. Every call blocks and checks its errors. \Cref{tab:tr-prims} lists the calls and the driver calls behind each one. Sizes round up to the \SI{2}{\mebi\byte} granularity.
 
-\begin{table}[t]
+\begin{table}[h]
 \centering
 \small
 \begin{tabular}{@{}lp{0.42\linewidth}p{0.32\linewidth}@{}}
@@ -39,19 +39,21 @@ Primitive & Driver calls & Effect \\
 
 \Cref{alg:tr-remap} shows \code{remap}. It creates the new backing, copies the data into it through a scratch range, and then swaps the backing under the old address.
 
-\begin{algorithm}[t]
+\begin{minipage}{\linewidth}
+\begin{algorithm}[H]
 \caption{\code{remap(chunk, loc)}: move a mapped chunk to \code{loc} under the same address}
 \label{alg:tr-remap}
 \begin{algorithmic}[1]
-\State $h' \gets$ \code{cuMemCreate}(size, loc) \Comment{new backing}
-\State $s \gets$ \code{cuMemAddressReserve}(size); \code{cuMemMap}($s$, $h'$); \code{cuMemSetAccess}($s$)
-\State copy size bytes from chunk.va to $s$; wait for the copy
-\State \code{cuMemUnmap}(chunk.va); \code{cuMemRelease}(chunk.handle) \Comment{the address now has no backing}
-\State \code{cuMemMap}(chunk.va, $h'$); \code{cuMemSetAccess}(chunk.va) \Comment{the address is backed again}
-\State \code{cuMemUnmap}($s$); \code{cuMemAddressFree}($s$)
-\State chunk.handle $\gets h'$; chunk.loc $\gets$ loc
+    \State $h' \gets$ \code{cuMemCreate}(size, loc) \Comment{new backing}
+    \State $s \gets$ \code{cuMemAddressReserve}(size); \code{cuMemMap}($s$, $h'$); \code{cuMemSetAccess}($s$)
+    \State copy size bytes from chunk.va to $s$; wait for the copy
+    \State \code{cuMemUnmap}(chunk.va); \code{cuMemRelease}(chunk.handle) \Comment{the address now has no backing}
+    \State \code{cuMemMap}(chunk.va, $h'$); \code{cuMemSetAccess}(chunk.va) \Comment{the address is backed again}
+    \State \code{cuMemUnmap}($s$); \code{cuMemAddressFree}($s$)
+    \State chunk.handle $\gets h'$; chunk.loc $\gets$ loc
 \end{algorithmic}
 \end{algorithm}
+\end{minipage}
 
 \subsubsection{Testing the primitives}
 
@@ -59,7 +61,14 @@ We tested the primitives with action files. An action file (\code{.vm}) is a sho
 
 We wrote the action files by hand. \Cref{lst:tr-vm} shows one of them. It moves a chunk to host memory and back, and checks the data after each move. A second file also covers misuse, such as mapping a chunk twice or releasing a mapped chunk, and marks the lines that must fail. In both files, exactly the marked lines failed. These tests run each call alone, while no kernel uses the chunk.
 
-\begin{lstlisting}[language={}, morecomment={[l]\#}, numbers=none, caption={An action file that moves a chunk to host memory and back.}, label={lst:tr-vm}]
+\begin{minipage}{\linewidth}
+\begin{lstlisting}[
+    language={},
+    morecomment={[l]\#},
+    numbers=none,
+    caption={An action file that moves a chunk to host memory and back.},
+    label={lst:tr-vm}
+]
 r = reserve(8M)
 c = create(8M, device)
 map(c, r)
@@ -73,6 +82,7 @@ unmap(c)
 release(c)
 free(r)
 \end{lstlisting}
+\end{minipage}
 
 \subsubsection{Remapping under a running kernel}
 
