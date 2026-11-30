@@ -1,0 +1,82 @@
+% vmm calls of the first design: rows are layers, columns are mechanisms, numbers give the order (styles: vmm-common.tex)
+\begin{tikzpicture}[vmm]
+\def\W{16.8}
+\vmmlanes{\W}{
+    0/-0.75/blue!5/{\textbf{Our code}},
+    -0.75/-2.95/orange!6/{\textbf{CUDA driver API}\\\code{libcuda.so}},
+    -2.95/-4.55/green!6/{\textbf{Kernel driver}\\\code{nvidia.ko}},
+    -4.55/-6.1/violet!6/{\textbf{GPU}\\SM, GMMU, page table},
+    -6.1/-6.75/cyan!7/{\textbf{VRAM}},
+    -6.75/-7.2/black!8/{\textbf{PCIe link}},
+    -7.2/-7.9/black!4/{\textbf{Host DRAM}\\pinned pages}}
+\vmmbound{\W}{-2.95}{userspace}{kernel}
+\vmmbound{\W}{-4.55}{kernel}{device}
+\vmmbound{\W}{-7.2}{device}{host}
+
+% ---- columns: 1.65 | 6.7 | 11.75 | 16.8 ----
+\foreach \x in {1.65, 6.7, 11.75} \draw[black!30] (\x,0.65) -- (\x,-7.9);
+\node[ttl] at (4.175,0.33) {1. Reserve a range};
+\node[ttl] at (9.225,0.33) {2. Map a chunk, or extend};
+\node[ttl] at (14.275,0.33) {3. GPU reads a host chunk};
+
+% ================= column 1: reserve =================
+\node[app] (A1) at (4.175,-0.375) {reserve(size)};
+\stp{a11}{2.0,-0.9}{1}{call}{cuMemGetAllocationGranularity(\\\ \ \&g, \&prop, MINIMUM)\ \ \textsf{\textit{g = 2 MiB}}}
+\nxt{a12}{a11}{2}{call}{cuMemAddressReserve(\&va, size, g, 0, 0)}
+\draw[ctl] (A1.south) -- (A1.south |- a11.north);
+\stp{d12}{2.0,-3.1}{2}{eff}{reserve the virtual range [va, va+size); no memory and no page-table entries yet}
+\coordinate (G1) at (6.35,0);
+\draw[ctl] (a12.east) -- (a12.east -| G1) |- (d12.east);
+\foreach \i in {0,...,4} \node[pte, fill=white] (p1\i) at ({2.3+0.36*\i},-5.2) {--};
+\node[lbl] at (4.25,-5.2) {no valid entries};
+\draw[ctl] (d12.south -| p12.north) -- (p12.north);
+
+% ================= column 2: map a chunk, or extend =================
+\node[app] (A2) at (9.225,-0.375) {create(sz, loc); map(c, p)};
+\stp{a21}{7.05,-0.9}{1}{call}{cuMemCreate(\&h, sz, \&prop, 0)\\\textsf{\textit{prop.location: VRAM or host}}}
+\nxt{a22}{a21}{2}{call}{cuMemMap(p, sz, 0, h, 0)}
+\nxt{a23}{a22}{3}{call}{cuMemSetAccess(p, sz, \&rw, 1)}
+\node[note, anchor=north west, text width=4.0cm] at ([yshift=-3pt]a23.south west) {p is an offset in the range; to extend the range, repeat 1 to 3 at the next offset.};
+\draw[ctl] (A2.south) -- (A2.south |- a21.north);
+\stp{d21}{7.05,-3.1}{1}{eff}{VRAM: allocate it. Host: allocate pages and pin them}
+\nxt{d22}{d21}{2}{eff}{bind [p, p+sz) to h}
+\nxt{d23}{d22}{3}{eff}{write page-table entries}
+% the three calls share one line into the driver; numbers pair each call with its driver work
+\coordinate (G2) at (11.35,0);
+\foreach \k in {1,2,3} \draw[black!80, thin] (a2\k.east) -- (a2\k.east -| G2);
+\draw[black!80, thin] (a21.east -| G2) -- (d23.east -| G2);
+\foreach \k in {1,2,3} \draw[ctl] (d2\k.east -| G2) -- (d2\k.east);
+\node[pte, fill=cyan!35] (p21) at (7.35,-5.2) {V};
+\node[pte, fill=cyan!35] (p22) at (7.71,-5.2) {V};
+\node[pte, fill=black!20] (p23) at (8.07,-5.2) {S};
+\foreach \i in {3,4} \node[pte, fill=white] at ({7.35+0.36*\i},-5.2) {--};
+\node[lbl] at (9.3,-5.2) {page table after 3};
+\draw[ctl] (d23.south -| p22.north) -- (p22.north);
+\node[memv, minimum width=0.72cm] (v2) at (7.53,-6.425) {h};
+\node[memh, minimum width=0.72cm] (hh2) at (8.07,-7.55) {h};
+\draw[pts] (p21.south) -- (p21.south |- v2.north);
+\draw[pts] (p22.south) -- (p22.south |- v2.north);
+\draw[pts] (p23.south) -- (hh2.north);
+
+% ================= column 3: GPU reads a host chunk =================
+\node[app] (A4) at (14.275,-0.375) {kernel{<}{<}{<}grid, block{>}{>}{>}(va)};
+\stp{a41}{12.1,-0.9}{1}{call}{cuLaunchKernel(f, grid, block, 0, s,\\\ \ \{va\}, 0)}
+\draw[ctl] (A4.south) -- (A4.south |- a41.north);
+\node[note, anchor=north west, text width=2.9cm] at (13.7,-3.1) {The kernel driver is not on this path: no page fault and no migration.};
+\node[hw, minimum width=1.0cm] (sm) at (12.8,-5.15) {SM\\ld [va]};
+\node[num, anchor=east] at ([xshift=-1pt]sm.west) {2};
+\node[hw, text width=2.2cm] (mmu) at (15.4,-5.15) {TLB miss; the GMMU walks the page table and finds entry S};
+\node[num, anchor=east] at ([xshift=-1pt]mmu.west) {3};
+\draw[ctl] (a41.south -| sm.north) -- (sm.north);
+\draw[ctl] (sm.east) -- ([xshift=-9pt]mmu.west);
+\node[hw, fill=black!12, draw=black!60] (rq) at (15.4,-6.975) {read request over PCIe};
+\node[num, anchor=east] at ([xshift=-1pt]rq.west) {4};
+\node[memh, minimum width=1.2cm] (h4) at (15.4,-7.55) {page of h};
+\node[num, anchor=east] at ([xshift=-1pt]h4.west) {5};
+\draw[ctl] (mmu.south) -- (rq.north);
+\draw[dat] ([xshift=-9pt]h4.west) -| (sm.south);
+\node[num] at (12.8,-6.425) {6};
+\node[lbl] at (12.93,-6.425) {data returns to the SM};
+
+\vmmlegend{0.25}{-8.3}
+\end{tikzpicture}

@@ -4,17 +4,14 @@
 \subsection{Motivation}
 \label{sec:lv-motivation}
 
-\Cref{sec:tr-flaw} showed that we cannot move memory under a running kernel
-from userspace. A transparent design never learns when a buffer is idle, so
-it has no safe moment to move it. We therefore give up transparency. The
-application calls our allocator directly, and it tells us when a buffer is
-idle.
+\Cref{sec:tr-flaw} showed that a transparent design has no safe moment to move a buffer, because it never learns when the buffer is idle. We therefore give up transparency. The application calls our allocator directly and tells it when a buffer is idle.
 
-The two standard options do not fit several processes that share one GPU.
-With \code{cudaMalloc}, the next allocation fails once VRAM is full. With
-UVM, every process keeps running, but the driver decides for the whole device
-which pages stay in VRAM, and the application can only give advisory hints.
-\libvmem targets goals 1, 2, 5 and 6 of \cref{tab:survey-goals}.
+Neither standard option serves several processes that share one GPU. With \code{cudaMalloc}, the next allocation fails once VRAM is full. With UVM, every process keeps running, but the driver decides for the whole device which pages stay in VRAM, and the application can only give advisory hints.
+
+\subsection{Goals}
+\label{sec:lv-goals}
+
+\libvmem is designed for all six goals of \cref{tab:related-goals}. Goals 3 and 6 follow from the design: it runs in userspace on the stock driver, and it moves a chunk only after the application has declared it idle. Our benchmarks test goals 1, 2, 4 and 5 (\cref{sec:lv-results}).
 
 \subsection{Design}
 \label{sec:lv-design}
@@ -236,7 +233,7 @@ reports all its live chunks to the broker when it reconnects.
 
 \paragraph{Overview.} In the evaluation we resolve three questions. Do all programs
 finish with correct results when together they need more memory than the VRAM
-(goals 1 and 2 in \cref{tab:survey-goals})? How does their run time compare
+(goals 1 and 2 in \cref{tab:related-goals})? How does their run time compare
 with UVM? How much pinned host memory does spilling cost, and can \vmemd cap
 it (goal 5)? The answers depend on how a program uses memory (goal 4). For a
 program that reuses its data, efficient placement matters more; and for a program that streams

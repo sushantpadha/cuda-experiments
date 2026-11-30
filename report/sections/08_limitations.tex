@@ -5,7 +5,7 @@ Our results hold for the setup we tested, with the following limits.
 
 \begin{itemize}
   \item We ran every experiment on one laptop GPU, an RTX 4050 with 6 GB of VRAM. We did not do runs on different hardware.
-  \item We did not run Nixie, Prism or the other systems of \cref{sec:survey}. Our comparison with them rests on their papers.
+  \item We did not run Nixie, Prism or the other systems of \cref{sec:related}. Our comparison with them rests on their papers.
   \item We placed every move by hand, knowing the access order. A rule that predicts moves will make mistakes, so its results may differ from ours.
   \item The \torchvmem benchmark covers one workload: inference over identical layers in a fixed order.
   \item A move can only copy a whole allocation of at least \SI{2}{\mebi\byte}, because VMM could not map part of one in our experiments. Tensors of up to \SI{1}{\mebi\byte} never move under our design.

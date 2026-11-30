@@ -49,7 +49,7 @@ Within one program, \code{rebalance} works against a fixed VRAM budget. With sev
 
 We will take this in two parts. First, we will run \code{rebalance} in several programs at once, each with a fixed VRAM limit set by \vmemd. We will run them under MPS, so that their kernels also run at the same time (\cref{sec:bg-mps}).
 
-Second, we will let \vmemd change the limits at run time. \vmemd can now refuse new memory to a process, but it cannot take back memory that a process already holds. We will add a message in which \vmemd asks a \torchvmem process to free some VRAM. The process lowers its budget and runs \code{rebalance}, which evicts idle blocks at its next operation. This is the balloon idea of \cref{sec:survey-balloon}~\citep{waldspurger2002esx,yu2026prism}.
+Second, we will let \vmemd change the limits at run time. \vmemd can now refuse new memory to a process, but it cannot take back memory that a process already holds. We will add a message in which \vmemd asks a \torchvmem process to free some VRAM. The process lowers its budget and runs \code{rebalance}, which evicts idle blocks at its next operation. This is the balloon idea of \cref{sec:related-balloon}~\citep{waldspurger2002esx,yu2026prism}.
 
 \subsection{Other directions}
 \label{sec:next-tiers}

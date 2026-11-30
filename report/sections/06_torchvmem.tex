@@ -1,12 +1,15 @@
 \section{\torchvmem: \libvmem inside PyTorch}
 \label{sec:torchvmem}
 
-\subsection{Motivation and design goals}
+\subsection{Motivation}
 \label{sec:tv-motivation}
 
-\libvmem can move memory between VRAM and host memory, but only when the application passes explicit hints (\cref{sec:lv-gap}). This is hard to implement in a general program. In fact, hardcoding all memory management by the programmer may be easier and more performant as opposed to placing hints and using the \libvmem interface; we need to fill this gap but general CUDA programs don't allow this.
+\libvmem moves memory only when the application passes explicit hints (\cref{sec:lv-gap}). A general CUDA program does not track when each buffer is idle, and a programmer who does could as well manage the memory by hand.
 
-A framework can fill this gap, because it knows more about the program than CUDA does. Systems for LLM serving use this knowledge inside the serving engine; Prism, for example, manages the memory of each model through the engine~\citep{yu2026prism}. We chose PyTorch, because it runs training and inference of any model, not one kind of application. Before PyTorch queues the kernels of an operation, it knows which tensors the operation reads and writes. It also sends every CUDA allocation through one allocator, which a program can replace (\cref{sec:bg-pytorch}). We therefore made \libvmem the allocator of PyTorch, and we call the result \torchvmem.
+A framework knows more about the program than CUDA does. Before PyTorch queues the kernels of an operation, it knows which tensors the operation reads and writes. It also sends every CUDA allocation through one allocator, which a program can replace (\cref{sec:bg-pytorch}). Systems for LLM serving already use such knowledge inside the serving engine; Prism, for example, manages the memory of each model through the engine~\citep{yu2026prism}. We chose PyTorch because it runs training and inference of any model. We made \libvmem the allocator of PyTorch, and we call the result \torchvmem.
+
+\subsection{Goals}
+\label{sec:tv-goals}
 
 We set six goals for \torchvmem.
 
@@ -19,7 +22,7 @@ We set six goals for \torchvmem.
   \item Several PyTorch programs share VRAM and host memory without avoidable out-of-memory errors.
 \end{enumerate}
 
-This section covers goals 1 to 4, and goals 5 and 6 are future work (\cref{sec:next}).
+This section covers goals 1 to 4. Goals 5 and 6 are future work (\cref{sec:next}).
 
 \subsection{Integrating \libvmem with PyTorch}
 \label{sec:tv-integration}

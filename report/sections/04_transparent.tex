@@ -1,4 +1,4 @@
-\section{First design: transparent tiered memory}
+\section{First design: transparent moves on VMM primitives}
 \label{sec:transparent}
 
 \subsection{Idea}
@@ -10,10 +10,8 @@ The planned mechanism had three parts. A shim, loaded into each application with
 
 Before we built the shim and the manager, we tested the primitives they would rest on. These tests showed that the design cannot work without information of memory currently in use.
 
-\subsection{Primitives and the remap flaw}
-\label{sec:tr-flaw}
-
-\subsubsection{Primitives}
+\subsection{Primitives}
+\label{sec:tr-prims}
 
 The primitives are a per-process C++ wrapper around the VMM driver calls. Every call blocks and checks its errors. \Cref{tab:tr-prims} lists the calls and the driver calls behind each one. Sizes round up to the \SI{2}{\mebi\byte} granularity.
 
@@ -28,7 +26,7 @@ Primitive & Driver calls & Effect \\
 \code{create(size, loc)} & \code{cuMemCreate} on the device or on a host NUMA node & allocates a chunk of physical memory \\
 \code{map(chunk, va)} & \code{cuMemMap}, \code{cuMemSetAccess} & maps the chunk and grants the GPU read and write access \\
 \code{unmap(chunk)} & \code{cuMemUnmap} & removes the mapping \\
-\code{remap(chunk, loc)} & see \cref{alg:tr-remap} & moves a mapped chunk to the other location under the same address \\
+\code{remap(chunk, loc)} & several; see \cref{sec:tr-flaw} & moves a mapped chunk to the other location under the same address \\
 \code{release(chunk)} & \code{cuMemRelease} & frees an unmapped chunk \\
 \code{free(va)} & \code{cuMemAddressFree} & frees an empty reservation \\
 \bottomrule
@@ -37,25 +35,24 @@ Primitive & Driver calls & Effect \\
 \label{tab:tr-prims}
 \end{table}
 
-\Cref{alg:tr-remap} shows \code{remap}. It creates the new backing, copies the data into it through a scratch range, and then swaps the backing under the old address.
+\Cref{fig:tr-flow} shows the driver calls behind each primitive, and the layers each call reaches. \Cref{fig:tr-uvm} shows UVM for contrast~\citep{allen2021uvm}. There, a GPU access to a page that is not resident raises a fault. The GMMU writes the fault into a buffer on the GPU and interrupts the host, and the UVM driver migrates the page through the copy engines and replays the access. With VMM, no fault is raised and the driver is not on the access path.
 
-\begin{minipage}{\linewidth}
-\begin{algorithm}[H]
-\caption{\code{remap(chunk, loc)}: move a mapped chunk to \code{loc} under the same address}
-\label{alg:tr-remap}
-\begin{algorithmic}[1]
-    \State $h' \gets$ \code{cuMemCreate}(size, loc) \Comment{new backing}
-    \State $s \gets$ \code{cuMemAddressReserve}(size); \code{cuMemMap}($s$, $h'$); \code{cuMemSetAccess}($s$)
-    \State copy size bytes from chunk.va to $s$; wait for the copy
-    \State \code{cuMemUnmap}(chunk.va); \code{cuMemRelease}(chunk.handle) \Comment{the address now has no backing}
-    \State \code{cuMemMap}(chunk.va, $h'$); \code{cuMemSetAccess}(chunk.va) \Comment{the address is backed again}
-    \State \code{cuMemUnmap}($s$); \code{cuMemAddressFree}($s$)
-    \State chunk.handle $\gets h'$; chunk.loc $\gets$ loc
-\end{algorithmic}
-\end{algorithm}
-\end{minipage}
+\begin{figure}[!ht]
+\centering
+\resizebox{\linewidth}{!}{\input{figures/vmm-flow.tex}}
+\caption{The VMM calls of the first design. Rows are layers, from our code down to host memory, and columns are three mechanisms; \cref{sec:tr-flaw} covers remap. Numbers give the order of the calls within a column. The work shown in the kernel driver is our model of what each call does, not taken from the driver source.}
+\label{fig:tr-flow}
+\end{figure}
 
-\subsubsection{Testing the primitives}
+\begin{figure}[!ht]
+\centering
+\includegraphics[width=0.6\linewidth]{figures/uvm-architecture.png}
+\caption{The UVM architecture. The UVM driver runs on the host and services the faults that the GMMU writes into the fault buffer on the GPU. Reproduced from Figure 2 of \citep{allen2021uvm}.}
+\label{fig:tr-uvm}
+\end{figure}
+
+\subsection{Testing the primitives}
+\label{sec:tr-test}
 
 We tested the primitives with action files. An action file (\code{.vm}) is a short script with one primitive call per line. Two extra calls, \code{fill} and \code{check}, write a known pattern into a chunk with a kernel and verify it. A small program, the action runner, first checks the whole file for syntax errors and unknown names. It then runs the lines in order in one process and logs whether each line succeeded.
 
@@ -84,13 +81,23 @@ free(r)
 \end{lstlisting}
 \end{minipage}
 
-\subsubsection{Failure: Remapping under a running kernel}
+\subsection{Failure: remapping under a running kernel}
+\label{sec:tr-flaw}
+
+\code{remap} moves a mapped chunk in six steps (\cref{fig:tr-remap}). It creates the new backing, copies the data into it through a scratch range, and then swaps the backing under the old address.
+
+\begin{figure}[!ht]
+\centering
+\resizebox{\linewidth}{!}{\input{figures/vmm-remap.tex}}
+\caption{\code{remap(c, Host)}: moving a mapped chunk from VRAM to host memory under the same address. Columns are the steps in order, and the bold line above each column states its intent. The page-table row shows the entries of \code{va} and of the scratch range \code{s} after each step. The work shown in the kernel driver is our model of what each call does.}
+\label{fig:tr-remap}
+\end{figure}
 
 A transparent manager must move chunks while the application's kernels run, because it cannot know when the application is idle. We tested this case directly. A kernel adds 1 to every word of a \SI{64}{\mebi\byte} device chunk, 2000 times, and while it runs the host remaps the chunk to host memory and back.
 
 We ran 20 trials, and \textbf{all 20 crashed with an illegal memory} access during the first remap. The same kernel without remaps finished with correct data in all three control runs. For each crash, the driver logged a GPU page fault on a write by the kernel.
 
-The cause is that \textbf{\code{remap} is not atomic}. Between the unmap and the new map (lines 4 and 5 of \cref{alg:tr-remap}), the chunk's address has no backing. VMM has no handler for a fault on such an address, so the kernel's next access ends the context. \Cref{fig:tr-race} shows this window. A write that lands after the copy (line 3) would also be lost, but our trials crashed before they could reach that case.
+The cause is that \textbf{\code{remap} is not atomic}. Between the unmap and the new map (steps 4 and 5), the chunk's address has no backing. VMM has no handler for a fault on such an address, so the kernel's next access ends the context. \Cref{fig:tr-race} shows this window. A write that lands after the copy (step 3) would also be lost, but our trials crashed before they could reach that case.
 
 \begin{figure}[!ht]
 \centering

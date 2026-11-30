@@ -228,9 +228,9 @@ The \code{expandable\_segments} option changes how segments are made~\citep{pyto
 
 \paragraph{GMLake.} GMLake targets the same fragmentation in large-scale training, where recomputation, offloading and low-rank adaptation make many irregular allocations~\citep{guo2024gmlake}. It uses VMM to stitch free physical blocks that are not adjacent into one virtual range, so that they can serve one large request.
 
-\paragraph{Nixie.} Nixie shares a consumer GPU in time between applications whose working sets each nearly fill VRAM~\citep{xu2026nixie}. Its authors find that UVM thrashes when several such applications are active. Nixie uses VMM to keep each application's addresses while it changes the memory behind them (\cref{sec:survey-va}).
+\paragraph{Nixie.} Nixie shares a consumer GPU in time between applications whose working sets each nearly fill VRAM~\citep{xu2026nixie}. Its authors find that UVM thrashes when several such applications are active. Nixie uses VMM to keep each application's addresses while it changes the memory behind them (\cref{sec:related-va}).
 
-\paragraph{Prism.} Prism serves many large language models on shared GPUs~\citep{yu2026prism}. Its library, kvcached, uses VMM to map memory into each model's address range on demand. Prism can then take memory back from idle models and give it to busy ones (\cref{sec:survey-balloon}).
+\paragraph{Prism.} Prism serves many large language models on shared GPUs~\citep{yu2026prism}. Its library, kvcached, uses VMM to map memory into each model's address range on demand. Prism can then take memory back from idle models and give it to busy ones (\cref{sec:related-balloon}).
 
 \subsection{Compute sharing: MPS and green contexts}
 \label{sec:bg-mps}

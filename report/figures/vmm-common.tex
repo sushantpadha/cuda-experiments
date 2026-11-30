@@ -1,0 +1,54 @@
+% shared styles and legend for the vmm flow figures (vmm-flow.tex, vmm-remap.tex)
+\tikzset{
+  vmm/.style={font=\sffamily\fontsize{6.3}{7.4}\selectfont},
+  lanelbl/.style={anchor=west, align=left, text width=1.55cm, inner sep=1pt, font=\sffamily\fontsize{6.5}{7.6}\selectfont},
+  call/.style={draw=#1!70!black, fill=#1!18, rounded corners=1.5pt, align=left, inner sep=1.8pt,
+               text width=3.9cm, font=\ttfamily\fontsize{5.5}{6.6}\selectfont},
+  call/.default=orange,
+  eff/.style={draw=green!50!black, fill=green!12, rounded corners=1.5pt, align=left, inner sep=1.8pt,
+              text width=3.9cm, font=\sffamily\fontsize{6.3}{7.4}\selectfont},
+  hw/.style={draw=violet!70!black, fill=violet!12, rounded corners=1.5pt, align=center, inner sep=1.8pt,
+             font=\sffamily\fontsize{6.3}{7.4}\selectfont},
+  app/.style={draw=blue!60!black, fill=blue!15, rounded corners=1.5pt, align=center, inner sep=2pt,
+              font=\ttfamily\fontsize{5.8}{6.8}\selectfont},
+  mem/.style={minimum height=0.34cm, inner sep=1.5pt, font=\sffamily\fontsize{6.3}{7.4}\selectfont},
+  memv/.style={mem, draw=cyan!60!black, fill=cyan!35},
+  memh/.style={mem, draw=black!60, fill=black!20},
+  pte/.style={draw=black!60, minimum width=0.36cm, minimum height=0.32cm, inner sep=0pt,
+              font=\sffamily\fontsize{6.3}{7.4}\selectfont},
+  num/.style={circle, fill=black, text=white, inner sep=0pt, minimum size=8pt,
+              font=\sffamily\bfseries\fontsize{5.5}{6}\selectfont},
+  ctl/.style={-{Stealth[length=3pt]}, black!80, thin},
+  dat/.style={-{Stealth[length=4.5pt]}, line width=1.4pt, orange!85!black},
+  pts/.style={-{Stealth[length=3pt]}, densely dotted, black!70},
+  lbl/.style={font=\sffamily\fontsize{6.3}{7.4}\selectfont, anchor=west, align=left},
+  note/.style={lbl, font=\sffamily\itshape\fontsize{6.3}{7.4}\selectfont, text=black!65},
+  ttl/.style={font=\sffamily\bfseries\fontsize{7.5}{8.6}\selectfont, align=center},
+  unsafe/.style={draw=red!70!black, dashed, thick},
+}
+% lanes: \vmmlanes{width}{list of top/bottom/colour/name}
+\newcommand{\vmmlanes}[2]{%
+  \foreach \top/\bot/\col/\name in {#2} {
+    \fill[\col] (0,\top) rectangle (#1,\bot);
+    \node[lanelbl] at (0.03,{(\top+\bot)/2}) {\name};
+  }}
+% boundary: \vmmbound{width}{y}{above}{below}
+\newcommand{\vmmbound}[4]{%
+  \draw[dashed, black!50] (0,#2) -- (#1,#2);
+  \node[above left, inner sep=0.5pt, font=\sffamily\fontsize{4.5}{5}\selectfont, black!60] at (#1,#2) {#3};
+  \node[below left, inner sep=0.5pt, font=\sffamily\fontsize{4.5}{5}\selectfont, black!60] at (#1,#2) {#4};}
+% boxes: \stp{name}{at}{num}{style}{text}: north west corner at `at', number to its left
+\newcommand{\stp}[5]{\node[#4, anchor=north west] (#1) at (#2) {#5}; \node[num, anchor=east] at ([xshift=-1pt]#1.west) {#3};}
+\newcommand{\nxt}[5]{\stp{#1}{[yshift=-2.2pt]#2.south west}{#3}{#4}{#5}}
+% legend at (x, y)
+\newcommand{\vmmlegend}[2]{%
+  \begin{scope}[shift={(#1,#2)}, font=\sffamily\fontsize{6.3}{7.4}\selectfont]
+  \node[num] at (0,0) {1}; \node[anchor=west] at (0.12,0) {order of the calls};
+  \draw[ctl] (2.2,0) -- (2.7,0); \node[anchor=west] at (2.73,0) {call};
+  \draw[dat] (3.5,0) -- (4.0,0); \node[anchor=west] at (4.03,0) {data};
+  \draw[pts] (4.8,0) -- (5.3,0); \node[anchor=west] at (5.33,0) {entry points to};
+  \node[pte, fill=cyan!35] at (7.25,0) {V}; \node[pte, fill=black!20] at (7.61,0) {S}; \node[anchor=west] at (7.8,0) {entry to VRAM or host};
+  \node[call, text width=0.35cm, minimum height=6pt] at (10.9,0) {}; \node[anchor=west] at (11.15,0) {API call};
+  \node[eff, text width=0.35cm, minimum height=6pt] at (12.6,0) {}; \node[anchor=west] at (12.85,0) {driver work (model)};
+  \node[unsafe, minimum width=0.45cm, minimum height=6pt] at (15.4,0) {}; \node[anchor=west] at (15.65,0) {unsafe};
+  \end{scope}}

@@ -1,0 +1,96 @@
+% remap(c, Host) step by step: rows are layers, columns are steps (styles: vmm-common.tex)
+\begin{tikzpicture}[vmm, call/.append style={text width=2.0cm, font=\ttfamily\fontsize{5.1}{6.2}\selectfont}, eff/.append style={text width=2.0cm}]
+\def\W{16.8}
+\vmmlanes{\W}{
+    0/-0.65/blue!5/{\textbf{Our code}},
+    -0.65/-2.95/orange!6/{\textbf{CUDA driver API}\\\code{libcuda.so}},
+    -2.95/-4.25/green!6/{\textbf{Kernel driver}\\\code{nvidia.ko}},
+    -4.25/-5.75/violet!6/{\textbf{GPU}\\page table, copy engine},
+    -5.75/-6.35/cyan!7/{\textbf{VRAM}},
+    -6.35/-6.75/black!8/{\textbf{PCIe link}},
+    -6.75/-7.35/black!4/{\textbf{Host DRAM}\\pinned pages}}
+\vmmbound{\W}{-2.95}{userspace}{kernel}
+\vmmbound{\W}{-4.25}{kernel}{device}
+\vmmbound{\W}{-6.75}{device}{host}
+
+% ---- step columns: x0 = 1.65 + 2.3 (i-1); step 7 is narrower ----
+\foreach \i in {1,...,6} \draw[black!30] ({1.65+2.3*(\i-1)},1.0) -- ({1.65+2.3*(\i-1)},-7.35);
+\draw[black!30] (15.45,1.0) -- (15.45,-7.35);
+\foreach \i/\t in {1/{create the new backing h2 on the host},
+                   2/{map the scratch range s: reserve, map, set access},
+                   3/{copy va to s},
+                   4/{unmap va; release the old backing h},
+                   5/{map h2 at va; set access},
+                   6/{unmap the scratch range s}} {
+  \node[num] at ({1.65+2.3*(\i-1)+0.2},0.55) {\i};
+  \node[lbl, text width=1.85cm, font=\sffamily\bfseries\fontsize{5.8}{6.8}\selectfont] at ({1.65+2.3*(\i-1)+0.32},0.55) {\t};
+}
+\node[num] at (15.65,0.55) {7};
+\node[lbl, text width=0.95cm, font=\sffamily\bfseries\fontsize{5.8}{6.8}\selectfont] at (15.77,0.55) {update the chunk};
+
+% ---- our code ----
+\node[app, minimum width=13.5cm, minimum height=0.36cm] at (8.55,-0.325) {};
+\node[font=\ttfamily\fontsize{5.8}{6.8}\selectfont] at (4.6,-0.325) {remap(c, Host)};
+\node[app] (u7) at (16.125,-0.325) {c.h = h2};
+
+% ---- driver API calls, one box per call ----
+\newcommand{\calls}[3]{% \calls{step}{style}{first call//second call...} placed in step column
+  \foreach \t [count=\k] in {#3} {
+    \ifnum\k=1 \node[#2, anchor=north west] (c#1-\k) at ({1.65+2.3*(#1-1)+0.15},-0.8) {\t};
+    \else \pgfmathtruncatemacro{\pk}{\k-1}\node[#2, anchor=north west] (c#1-\k) at ([yshift=-2pt]c#1-\pk.south west) {\t}; \fi
+    \xdef\last{c#1-\k}
+  }}
+\calls{1}{call}{{cuMemCreate(\&h2,\\\ \ sz, \&prop, 0)\\\textsf{\textit{location: host NUMA}}}}
+\coordinate (b1) at (\last.south);
+\calls{2}{call}{{cuMemAddressReserve(\\\ \ \&s, sz, g, 0, 0)}, {cuMemMap(\\\ \ s, sz, 0, h2, 0)}, {cuMemSetAccess(\\\ \ s, sz, \&rw, 1)}}
+\coordinate (b2) at (\last.south);
+\calls{3}{call}{{cuMemcpyDtoDAsync(\\\ \ s, va, sz, cs)}, {cuStreamSynchronize(\\\ \ cs)}}
+\coordinate (b3) at (\last.south);
+\calls{4}{call=red}{{cuMemUnmap(va, sz)}, {cuMemRelease(h)}}
+\coordinate (b4) at (\last.south);
+\calls{5}{call=red}{{cuMemMap(\\\ \ va, sz, 0, h2, 0)}, {cuMemSetAccess(\\\ \ va, sz, \&rw, 1)}}
+\coordinate (b5) at (\last.south);
+\calls{6}{call}{{cuMemUnmap(s, sz)}, {cuMemAddressFree(\\\ \ s, sz)}}
+\coordinate (b6) at (\last.south);
+
+% ---- kernel driver ----
+\foreach \i/\t in {1/{allocate host pages, pin them},
+                   2/{reserve s; bind s to h2; write the entries of s},
+                   4/{clear the entries of va; free the VRAM of h},
+                   5/{bind va to h2; write the entries of va},
+                   6/{clear the entries of s; free the range s}} {
+  \node[eff, anchor=north west] (d\i) at ({1.65+2.3*(\i-1)+0.15},-3.1) {\t};
+  \draw[ctl] (b\i) -- (b\i |- d\i.north);
+}
+\node[note, anchor=north west, inner sep=1pt, text width=0.95cm] at (6.3,-3.1) {no driver work};
+
+% ---- page-table entries after each step ----
+\foreach \i/\va/\vc/\s/\sc in {1/V/cyan!35/--/white, 2/V/cyan!35/S/black!20, 3/V/cyan!35/S/black!20,
+                               4/--/red!30/S/black!20, 5/S/black!20/S/black!20, 6/S/black!20/--/white} {
+  \pgfmathsetmacro{\cx}{1.65+2.3*(\i-1)+1.15}
+  \node[lbl, anchor=east] at (\cx-0.32,-4.6) {va};
+  \node[pte, fill=\vc] (va\i) at (\cx-0.12,-4.6) {\va};
+  \node[lbl, anchor=east] at (\cx+0.4,-4.6) {s};
+  \node[pte, fill=\sc] (s\i) at (\cx+0.6,-4.6) {\s};
+}
+\draw[ctl] (d2.south -| s2.north) -- (s2.north);
+\draw[ctl] (d4.south -| va4.north) -- (va4.north);
+\draw[ctl] (d5.south -| va5.north) -- (va5.north);
+\draw[ctl] (d6.south -| s6.north) -- (s6.north);
+
+% ---- copy and memory ----
+\node[hw] (ce) at (7.65,-5.35) {copy engine};
+\draw[ctl] (b3 -| ce.north) -- (ce.north);
+\foreach \i in {1,2,3} \node[memv, minimum width=0.9cm] (vh\i) at ({1.65+2.3*(\i-1)+0.7},-6.05) {h};
+\node[mem, draw=cyan!60!black, dashed, minimum width=0.9cm] at (9.25,-6.05) {freed};
+\node[memh, minimum width=14.85cm, anchor=west] (hh) at (1.8,-7.05) {};
+\node[lbl] at (1.85,-7.05) {h2, the new backing in pinned host memory (from 1)};
+\draw[dat] (vh3.north) |- (ce.west);
+\draw[dat] (ce.east) -| (8.38,-6.88);
+
+% ---- unsafe window ----
+\draw[unsafe, rounded corners=2pt] (8.62,0.98) rectangle (13.08,-7.32);
+\node[lbl, text width=4.2cm, align=center, text=red!70!black, font=\sffamily\bfseries\fontsize{5.8}{6.8}\selectfont] at (8.75,-5.25) {va has no backing from 4 until 5 ends:\\a kernel that touches it crashes};
+
+\vmmlegend{0.25}{-7.75}
+\end{tikzpicture}

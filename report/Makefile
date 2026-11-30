@@ -4,7 +4,7 @@ MAIN = report
 
 all: $(MAIN).pdf
 
-$(MAIN).pdf: $(MAIN).tex preamble.tex tmlr.sty sections/*.tex references.bib
+$(MAIN).pdf: $(MAIN).tex preamble.tex tmlr.sty sections/*.tex figures/*.tex references.bib
 	pdflatex -interaction=nonstopmode $(MAIN).tex
 	bibtex $(MAIN) || true
 	pdflatex -interaction=nonstopmode $(MAIN).tex

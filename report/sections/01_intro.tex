@@ -111,9 +111,9 @@ Recent GPUs make this possible. A program can reserve a range of GPU addresses f
 \begin{tikzpicture}[
   st/.style={draw, rounded corners=3pt, text width=4.1cm, font=\footnotesize, align=left, inner sep=4pt},
   arr/.style={-{Stealth[length=2.5mm]}, thick}]
-\node[st] (a) {\textbf{1. Transparent moves} (\S\ref{sec:transparent})\\[2pt]Idea: move data between VRAM and host memory behind the program's back.\\[1pt]Result: not possible. Only the program knows when its data is idle, and moving data in use crashes the program.};
-\node[st, right=0.7cm of a] (b) {\textbf{2. \libvmem with \vmemd} (\S\ref{sec:libvmem})\\[2pt]Idea: let the program say when its data is idle.\\[1pt]Result: moves become safe, but the burden falls on the programmer, who must place every hint.};
-\node[st, right=0.7cm of b] (c) {\textbf{3. \torchvmem} (\S\ref{sec:torchvmem})\\[2pt]Idea: let the framework say it, since it knows what each operation touches.\\[1pt]Result: matches hand-written offload in PyTorch; next, the hints come from PyTorch itself.};
+\node[st] (a) {\textbf{1. Transparent moves and new primitives} (\S\ref{sec:transparent})\\[2pt]Idea: move data between VRAM and host memory behind the program's back.\\[1pt]Result: not possible. Only the program knows when its data is idle, and moving data in use crashes the program.};
+\node[st, right=0.7cm of a] (b) {\textbf{2. Shared userspace memory allocator: \texttt{libvmem[d]}} (\S\ref{sec:libvmem})\\[2pt]Idea: let the program say when its data is idle.\\[1pt]Result: moves become safe, but the burden falls on the programmer, who must place every hint.};
+\node[st, right=0.7cm of b] (c) {\textbf{3. Specialized to \torchvmem} (\S\ref{sec:torchvmem})\\[2pt]Idea: let the framework say it, since it knows what each operation touches.\\[1pt]Result: matches hand-written offload in PyTorch; next, the hints come from PyTorch itself.};
 \draw[arr] (a) -- (b);
 \draw[arr] (b) -- (c);
 \end{tikzpicture}
@@ -135,5 +135,5 @@ We reached the current design in three stages, shown in \cref{fig:intro-path}.
   \item We show that a program outside the driver cannot move GPU memory while a kernel uses it (\cref{sec:tr-flaw}).
   \item We build a userspace memory allocator \libvmem, which places each piece of memory in VRAM or host memory, and a daemon \vmemd, which enforces VRAM and host limits across programs to ensure smart placement of data across tiers. We compare them with the other existing solutions (\cref{sec:lv-results}).
   \item We build \torchvmem, which runs an unmodified PyTorch program on \libvmem through PyTorch's public extension points (\cref{sec:torchvmem}).
-  \item As background, we present studies of various memory allocation APIs provided by CUDA (\cref{sec:background}), ideas used to solve this problem in prior works (\cref{sec:survey}) and related topics (PyTorch's caching allocator, true compute sharing via MPS).
+  \item As background, we present studies of various memory allocation APIs provided by CUDA (\cref{sec:background}), ideas used to solve this problem in prior works (\cref{sec:related}) and related topics (PyTorch's caching allocator, true compute sharing via MPS).
 \end{itemize}
