@@ -113,7 +113,7 @@ Recent GPUs make this possible. A program can reserve a range of GPU addresses f
   arr/.style={-{Stealth[length=2.5mm]}, thick}]
 \node[st] (a) {\textbf{1. Transparent moves} (\S\ref{sec:transparent})\\[2pt]Idea: move data between VRAM and host memory behind the program's back.\\[1pt]Result: not possible. Only the program knows when its data is idle, and moving data in use crashes the program.};
 \node[st, right=0.7cm of a] (b) {\textbf{2. \libvmem with \vmemd} (\S\ref{sec:libvmem})\\[2pt]Idea: let the program say when its data is idle.\\[1pt]Result: moves become safe, but the burden falls on the programmer, who must place every hint.};
-\node[st, right=0.7cm of b] (c) {\textbf{3. \torchvmem} (\S\ref{sec:torchvmem})\\[2pt]Idea: let the framework say it, since it knows what each operation touches.\\[1pt]Result: matches PyTorch's own offload; next, the hints come from PyTorch itself.};
+\node[st, right=0.7cm of b] (c) {\textbf{3. \torchvmem} (\S\ref{sec:torchvmem})\\[2pt]Idea: let the framework say it, since it knows what each operation touches.\\[1pt]Result: matches hand-written offload in PyTorch; next, the hints come from PyTorch itself.};
 \draw[arr] (a) -- (b);
 \draw[arr] (b) -- (c);
 \end{tikzpicture}

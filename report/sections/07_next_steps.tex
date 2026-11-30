@@ -1,58 +1,66 @@
 \section{Next steps}
 \label{sec:next}
 
-Here are some next steps pertaining to the current design of \torchvmem and \libvmem are:
+We plan the following next steps as a ladder. Steps 1 and 2 need only new benchmarks on the current code. Each later step is to add features and run new benchmarks to study the improvements.
 
-\subsection{Allocator and benchmark fixes}
+\subsection{Step 1: token sweep}
 \label{sec:next-bench}
 
-We plan some small changes to the allocator and to the benchmark of \cref{sec:tv-eval}.
+The benchmark of \cref{sec:tv-eval} ran at one input size, 4096 tokens, where the referenc is compute-bound. We will sweep the input from 256 to 16384 tokens to find where the benchmark turns from compute-bound to copy-bound, and to compare the configurations on both sides of that point.
+
+\subsection{Step 2: several programs on one GPU}
+\label{sec:next-multi}
+
+Next, we will run two identical inference programs at the same time, each with a VRAM limit. We will compare four setups:
 
 \begin{itemize}
-  \item Make the backend aware of the ``cached'' memory in the allocator. This will allow better allocation decisions in general since backend can track the usage more finely.
-  \item The host pool capacity will be decided adaptively. Currently its a fixed cap.
-  \item In the benchmark run, we will sweep the input from 256 to 16384 tokens to go from compute-bound to memory-bound and observe the results.
+  \item two PyTorch programs at once;
+  \item both models in one PyTorch program, run one after the other;
+  \item two \torchvmem programs on the \code{vmem} backend under \vmemd;
+  \item two \torchvmem programs on the \code{uvm} backend.
 \end{itemize}
 
-\subsection{Non-blocking moves to mimic OS page swapping}
+We will run each \torchvmem setup with and without hints, and always with the host pool. We expect the two PyTorch programs to fail once the first one's cache holds the VRAM. The sequential run is then the real baseline, and we want to find out whether \torchvmem beats it even without hints.
+
+We will then repeat this with even more different workload pairs. E.g. one with bursty memory allocation, and other fully using its VRAM share; both bursty, etc. Care needs to be taken to stick to realistic workloads here.
+
+\subsection{Step 3: non-blocking moves}
 \label{sec:next-async}
 
-This is a big change. Each move blocks the host thread until its copy ends (\cref{sec:tv-migration}) and by overlapping this we can exploit major gains. One idea is to mimic the way an OS swaps pages (\cite{ostep}): Each move has two phases. The first phase queues the copy behind the block's last-use event and returns at once. The second phase maps the new memory after the copy and the last use have finished. A write to the block during the copy cancels the move.
+\textbf{Each move in \torchvmem blocks the host thread until its copy has ended!} The reference only queues its copies on a copy stream and GPU executes it along with compute on different streams. A \torchvmem move cannot work this way, because the remap at its end is \textbf{a host-side driver call}. The host must wait for the last use of the block, start the copy, wait for the copy to end, and only then remap (\cref{sec:tv-migration}). While it waits, it queues no new work, and the GPU can run out of work.
 
-\subsection{Automatic hints}
-\label{sec:next-hints}
+We will split each move into two phases, \textit{the way an operating system swaps pages}~\citep{ostep}. The first phase queues the copy behind the block's last-use event and returns at once. The second phase remaps the block after the copy has ended. If a kernel writes to the block between the two phases, we cancel the move.
 
-The program now calls \code{touch} by hand. PyTorch's dispatcher sees each operation and its tensors before it queues the kernels, and the schema of the operation marks which tensors it writes. The plan is to add a dispatch hook that records every use and every write without help from the program.
+To cancel a move, the allocator must know when a block is written. As of now the programmer calls \code{touch} by hand. We will extend \torchvmem to add a dispatch hook in PyTorch that records every use and every write of every tensor without help from the programmer. With both changes in place, we will repeat steps 1 and 2.
 
-\subsection{A rebalance call}
+\subsection{Step 4: a rebalance call}
 \label{sec:next-rule}
 
-With every use known, we can implement a smart \code{rebalance} call that replaces the moves placed by hand. When VRAM use passes a budget, the call remaps blocks across shared VRAM and DRAM as predicted for use next operations. We will choose its rule from traces of a few PyTorch workloads, such as transformer and ResNet-50 training. The traces show how long blocks stay idle and whether iterations repeat.
+In our benchmarks, the programmer places every \code{evict} and \code{prefetch} by hand. Most PyTorch programs do not have such a simple order. Their memory use also changes within an iteration. In training, for example, activations pile up during the forward pass and are freed during the backward pass. Only the allocator sees all blocks and how VRAM use changes over time. We therefore want the allocator to \textbf{decide} the moves itself, through a single \code{rebalance} call.
 
-Our first rule follows Belady's algorithm. It evicts the block whose next use is farthest away, and it predicts next uses from the previous iteration. A block returns to VRAM only if kernels will read it several times there. Otherwise they read it over PCIe. We will compare the rule with UVM given the same hints.
+When VRAM use passes a budget, we trigger \code{rebalance} to choose which blocks to move between VRAM and host memory. A starting point can be Belady's algorithm: it evicts the block whose next use is farthest away.
 
-\subsection{Reclaim across processes}
+This needs two changes to the allocator. First, it must record the last use and the predicted next use of each block, using the dispatch hook of step 3. Second, it must share its cache with the backend. The backend does not see cached blocks now, so it cannot place them well. After this change, each block is either cached or in use, and it lives in VRAM, in pooled pinned host memory or in new host memory. The \code{rebalance} call can move a block between all of these states. We will \textbf{tune} the rule on traces of PyTorch training workloads and compare it with UVM given the same hints.
+
+\subsection{Step 5: rebalance across programs}
 \label{sec:next-reclaim}
 
-\vmemd can refuse memory to a process, but it \textbf{cannot take memory back!} We will add a message in which \vmemd asks a \torchvmem process to free some VRAM. The process evicts idle blocks at its next operation. This is the balloon idea of \cref{sec:survey-balloon}~\citep{waldspurger2002esx,yu2026prism}.
+Within one program, \code{rebalance} works against a fixed VRAM budget. With several programs, the budgets themselves should change over time. Only \vmemd sees the demand of every program, so it has to decide the budgets and move VRAM between programs while they run.
 
-\subsection{MPS and learned limits}
-\label{sec:next-broker}
+We will take this in two parts. First, we will run \code{rebalance} in several programs at once, each with a fixed VRAM limit set by \vmemd. We will run them under MPS, so that their kernels also run at the same time (\cref{sec:bg-mps}).
 
-We will run \libvmem and \torchvmem processes under MPS, so that their kernels run at the same time (\cref{sec:bg-mps}).
+Second, we will let \vmemd change the limits at run time. \vmemd can now refuse new memory to a process, but it cannot take back memory that a process already holds. We will add a message in which \vmemd asks a \torchvmem process to free some VRAM. The process lowers its budget and runs \code{rebalance}, which evicts idle blocks at its next operation. This is the balloon idea of \cref{sec:survey-balloon}~\citep{waldspurger2002esx,yu2026prism}.
 
-\subsection{More memory tiers}
+\subsection{Other directions}
 \label{sec:next-tiers}
 
-\libvmem places memory in VRAM and pinned host memory only. We plan three more options.
+Some other directions to improve in.
 
 \begin{itemize}
-  \item A swap tier in pageable memory or on disk would hold chunks that stay idle for long. The operating system cannot swap pinned memory.
-  \item A clean hint would let an evict skip the copy when the data already exists on the host or in a file. A hash of each block on the GPU would check the hint.
-  \item Machines with several GPUs or NUMA nodes offer more locations for a chunk.
+  \item Add a swap tier in pageable host memory or on disk could hold chunks that stay idle for a long time. The operating system cannot swap pinned memory, so pinned memory that sits idle is lost to the rest of the system.
+  \item A clean hint would let an evict skip the copy when the data already exists on the host or in a file, as for model weights.
+  \item Machines with several GPUs or NUMA nodes offer more places to put a chunk, so we allow more fine-grained placement than just ``device'' vs ``host''.
 \end{itemize}
 
-\subsection{UVM against VMM}
 \label{sec:next-uvm}
-
-\Cref{tab:bg-uvm-vmm} compares UVM and VMM from the documentation and a few of our runs. We have not yet measured in detail where and why UVM loses to VMM based design in our policy. The two interfering factors are increased host-side cost of VMM calls versus the increased number of page faults and handling time in UVM allocated memory. We wish to design experiments to study these factors.
+Another direction is a closer study of UVM against VMM. \Cref{tab:bg-uvm-vmm} compares the two from the documentation and a few of our runs, but we have not measured where and why UVM loses to our VMM-based design. Two contradicting costs are: VMM calls take more host time per move, while UVM takes page faults (number increases with working set size), each with its own handling time. We hope to design experiments that measure each cost on its own to justify the performance gaps seen in \libvmem and \torchvmem evaluations.

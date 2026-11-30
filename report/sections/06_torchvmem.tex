@@ -194,19 +194,26 @@ The \code{vmem} backend pins host memory on every evict. Each evict creates a ne
 \subsection{Evaluation}
 \label{sec:tv-eval}
 
-\paragraph{Overview.} We ask two questions. Can a program that does not fit in VRAM run as fast as PyTorch's own offload when it moves tensors with our calls (goal 3)? And how much host memory does each approach use? We answer them with inference over a chain of large layers, which runs the same operations in every pass and reads its weights in a fixed order. \Cref{sec:next-rule} extends this to training and other workloads.
+\paragraph{Overview.} We ask two questions. Can a program that does not fit in VRAM run as fast as hand-written offload in PyTorch when it moves tensors with our calls (goal 3)? And how much host memory does each approach use? We answer them with inference over a chain of large layers, which runs the same operations in every pass and reads its weights in a fixed order. \Cref{sec:next-rule} extends this to training and other workloads.
 
 \paragraph{Setup.} We ran on the laptop of \cref{sec:lv-results}, idle, with the GPU clock locked. Each configuration ran 4 times, and runs of one configuration differed by less than 2\%; we report medians. Peak DRAM is the largest drop in available host memory during a run.
 
 \paragraph{Task.} The model is a chain of 64 fp16 matrix multiplies, each with one $8192 \times 8192$ weight (\SI{128}{\mebi\byte}, \SI{8}{\gibi\byte} in all). One pass multiplies an input of 4096 tokens through all layers. VRAM holds 38 layers, and the configurations with moves stream the other 26 (\SI{3.3}{\gibi\byte}) through it. We compare:
 
 \begin{itemize}
-  \item PyTorch offload: PyTorch's own allocator; a copy stream brings the next offloaded layer from pinned host memory into one of two GPU buffers while the current layer runs. The copies are ordinary asynchronous tensor copies, so this baseline needs no change to PyTorch.
+  \item The \textbf{reference} is a hand-written double buffering code on PyTorch's own allocator. It keeps two GPU buffers for layer weights. While layer $i$ runs, a copy stream copies layer $i+1$ from pinned host memory into the other buffer, so each copy overlaps compute. The copies are ordinary asynchronous tensor copies, so the reference needs no change to PyTorch. The reference comes close to the computation bound, because the copies take less time than the compute they overlap (see the results below).
   % (\code{copy\_} with \code{non\_blocking=True}, the in-place form of \code{.to})
   \item \code{vmem}, \code{uvm}: \torchvmem with no hints. \code{vmem} leaves the layers that do not fit in host memory, and kernels read them over PCIe; \code{uvm} lets the driver migrate pages on fault.
   \item \code{vmem} + hints, \code{uvm} + hints: the same, with the staggered moves of \cref{fig:tv-stagger}.
   \item \code{vmem} + pool + hints: the same, with the host pool of \cref{sec:tv-hostpool}.
 \end{itemize}
+
+In particular, we focus on these three configurations (bold in \cref{tab:tv-bench}):
+\begin{enumerate}
+    \item The reference is close to optimal, achieved by writing code to do the offload by hand.
+    \item \code{uvm} shows the performance achieved without any code changes to account for the access patterns (or learning them on the fly), by relying on simple oversubscription and page-fault based migration.
+    \item \code{vmem} + pool + hints, we hope, is the best \torchvmem can achieve in a generalized setting (multi-tenant, access pattern learnt and optimal moves predicted).
+\end{enumerate}
 
 \Cref{fig:tv-stagger} shows the staggered moves. Both calls block the host thread, so after it queues layer $i$, the program evicts layer $i-1$, whose last use is done, and prefetches layer $i+1$. The two copies overlap the compute of layer $i$, and VRAM holds three moving layers at a time.
 
@@ -238,17 +245,17 @@ The \code{vmem} backend pins host memory on every evict. Each evict creates a ne
 
 \begin{table}[t]
 \centering
-\caption{Inference over an \SI{8}{\gibi\byte} model with 38 of 64 layers in VRAM, 4096 tokens. Medians of 4 runs.}
+\caption{Inference over an \SI{8}{\gibi\byte} model with 38 of 64 layers in VRAM, 4096 tokens. Medians of 4 runs. The three main configurations are in bold.}
 \label{tab:tv-bench}
 \begin{tabular}{@{}lrrr@{}}
 \toprule
-Configuration & Time per pass & Relative to PyTorch offload & Peak DRAM \\
+Configuration & Time per pass & Relative to reference & Peak DRAM \\
 \midrule
-PyTorch offload & \SI{1.96}{\second} & 1.00 & \SI{3.9}{\gibi\byte} \\
-\code{vmem} + pool + hints & \SI{1.98}{\second} & 1.01 & \SI{3.9}{\gibi\byte} \\
+\textbf{Reference} & \textbf{1.96\,s} & \textbf{1.00} & \textbf{3.9\,GiB} \\
+\textbf{\code{vmem} + pool + hints} & \textbf{1.98\,s} & \textbf{1.01} & \textbf{3.9\,GiB} \\
 \code{uvm} + hints & \SI{1.98}{\second} & 1.01 & \SI{6.5}{\gibi\byte} \\
 \code{vmem} + hints & \SI{2.20}{\second} & 1.13 & \SI{3.9}{\gibi\byte} \\
-\code{uvm} & \SI{3.79}{\second} & 1.94 & \SI{8.7}{\gibi\byte} \\
+\textbf{\code{uvm}} & \textbf{3.79\,s} & \textbf{1.94} & \textbf{8.7\,GiB} \\
 \code{vmem} & \SI{11.3}{\second} & 5.77 & \SI{3.3}{\gibi\byte} \\
 \bottomrule
 \end{tabular}
@@ -260,23 +267,23 @@ PyTorch offload & \SI{1.96}{\second} & 1.00 & \SI{3.9}{\gibi\byte} \\
 \begin{axis}[
   name=time, xbar, width=0.47\linewidth, height=5.2cm, bar width=7pt,
   xmin=0, xlabel={time per pass (s)},
-  symbolic y coords={vmem,uvm,vmem + hints,uvm + hints,vmem + pool + hints,PyTorch offload},
+  symbolic y coords={vmem,uvm,vmem + hints,uvm + hints,vmem + pool + hints,reference},
   ytick=data, yticklabel style={font=\footnotesize},
   xticklabel style={font=\footnotesize}, xlabel style={font=\footnotesize},
   nodes near coords, nodes near coords style={font=\scriptsize},
   enlarge y limits=0.12, xmax=14, axis x line*=bottom, axis y line*=left]
-\addplot[fill=blue!55, draw=none] coordinates {(1.955,PyTorch offload) (1.981,vmem + pool + hints) (1.981,uvm + hints) (2.201,vmem + hints) (3.788,uvm) (11.28,vmem)};
+\addplot[fill=blue!55, draw=none] coordinates {(1.955,reference) (1.981,vmem + pool + hints) (1.981,uvm + hints) (2.201,vmem + hints) (3.788,uvm) (11.28,vmem)};
 \end{axis}
 \begin{axis}[
   at={(time.east)}, anchor=west, xshift=0.6cm,
   xbar, width=0.4\linewidth, height=5.2cm, bar width=7pt,
   xmin=0, xmax=10.5, xlabel={peak DRAM (GiB)},
-  symbolic y coords={vmem,uvm,vmem + hints,uvm + hints,vmem + pool + hints,PyTorch offload},
+  symbolic y coords={vmem,uvm,vmem + hints,uvm + hints,vmem + pool + hints,reference},
   ytick=data, yticklabels={},
   xticklabel style={font=\footnotesize}, xlabel style={font=\footnotesize},
   nodes near coords, nodes near coords style={font=\scriptsize, /pgf/number format/.cd, fixed, precision=1},
   enlarge y limits=0.12, axis x line*=bottom, axis y line*=left]
-\addplot[fill=blue!55, draw=none] coordinates {(3.90,PyTorch offload) (3.92,vmem + pool + hints) (6.51,uvm + hints) (3.91,vmem + hints) (8.69,uvm) (3.27,vmem)};
+\addplot[fill=blue!55, draw=none] coordinates {(3.90,reference) (3.92,vmem + pool + hints) (6.51,uvm + hints) (3.91,vmem + hints) (8.69,uvm) (3.27,vmem)};
 \end{axis}
 \end{tikzpicture}
 \caption{Time per pass (left) and peak DRAM (right) for the six configurations of \cref{tab:tv-bench}.}
@@ -286,15 +293,15 @@ PyTorch offload & \SI{1.96}{\second} & 1.00 & \SI{3.9}{\gibi\byte} \\
 \paragraph{Results.} \Cref{tab:tv-bench} and \cref{fig:tv-bench} give the medians. In our experiments we observed the following.
 
 \begin{itemize}
-  \item PyTorch offload is the reference for this workload. It reached 18.0~TFLOP/s, and its copies of \SI{3.3}{\gibi\byte} per pass take about \SI{0.27}{\second} at the host read rate of about \SI{13}{\giga\byte\per\second} that we measured, well inside a \SI{1.96}{\second} pass. Compute therefore bounds its time.
-  \item With hints and the pool, \code{vmem} came within about 1\% of PyTorch offload and tied \code{uvm} with hints; the pool removed the 11\% gap. Its peak DRAM stayed at \SI{3.9}{\gibi\byte}, the same as PyTorch offload and without the pool, because each handle that a prefetch releases is taken by the next evict. \code{uvm} with hints used \SI{6.5}{\gibi\byte}.
+  \item The reference reached 18.0~TFLOP/s. Its copies of \SI{3.3}{\gibi\byte} per pass take about \SI{0.27}{\second} at the host read rate of about \SI{13}{\giga\byte\per\second} that we measured, well inside a \SI{1.96}{\second} pass. Compute therefore bounds its time.
+  \item With hints and the pool, \code{vmem} came within about 1\% of the reference and tied \code{uvm} with hints; the pool removed the 11\% gap. Its peak DRAM stayed at \SI{3.9}{\gibi\byte}, the same as the reference and without the pool, because each handle that a prefetch releases is taken by the next evict. \code{uvm} with hints used \SI{6.5}{\gibi\byte}.
   \item Hints made \code{vmem} 5.1 times faster and \code{uvm} 1.9 times faster.
-  \item Without hints, \code{vmem} was 5.8 times slower than PyTorch offload. It kept 21 layers in host memory, and each pass spent about \SI{0.44}{\second} per host layer.
+  \item Without hints, \code{vmem} was 5.8 times slower than the reference. It kept 21 layers in host memory, and each pass spent about \SI{0.44}{\second} per host layer.
   \item When the model fits in VRAM (\SI{4}{\gibi\byte}, with a new output tensor per layer), PyTorch's allocator and \torchvmem on \code{vmem} and \code{uvm} all ran at \SI{0.712}{\second} per pass, and \torchvmem peaked about \SI{250}{\mebi\byte} lower in VRAM.
   % We ran this test with the desktop on and the GPU clock unlocked.
 \end{itemize}
 
-\paragraph{Summary.} When the model fits in VRAM, \torchvmem adds no measurable time. On a model larger than VRAM, \torchvmem with hand-placed moves and the host pool ran within about 1\% of PyTorch's own offload and used the same host memory, while UVM with the same hints used about 70\% more. Next, we will let \torchvmem place the moves itself (goal 5).
+\paragraph{Summary.} When the model fits in VRAM, \torchvmem adds no measurable time. On a model larger than VRAM, \torchvmem with hand-placed moves and the host pool ran within about 1\% of the reference and used the same host memory, while UVM with the same hints used about 70\% more. Next, we will let \torchvmem place the moves itself (goal 5).
 
 \subsection{Summary: \torchvmem against PyTorch's allocator}
 \label{sec:tv-summary}
@@ -311,45 +318,41 @@ PyTorch offload & \SI{1.96}{\second} & 1.00 & \SI{3.9}{\gibi\byte} \\
  & \textbf{\torchvmem} & \textbf{PyTorch's allocator} \\[2pt]
 \midrule
 % ---- memory beyond VRAM ----
-\multirow{2}{=}{\textbf{Memory beyond VRAM}} &
-\procell\cellitems{\item Tensors that do not fit spill to pinned host memory, and kernels read them over PCIe, so the program keeps running.
-\item With hints and the host pool, within 1\% of PyTorch offload (\cref{sec:tv-eval}).} &
-\procell\cellitems{\item Hand-written offload sets the speed for this workload (\SI{1.96}{\second} per pass).} \\
- &
-\concell\cellitems{\item Without hints, 5.8 times slower than PyTorch offload: kernels read host weights many times over PCIe.
-\item Pinned host memory cannot be swapped out.} &
-\concell\cellitems{\item An allocation that does not fit fails, even with free host memory.
-\item Offload must be written by hand: copy streams, spare GPU buffers and copies.} \\
+\multirow{2}{=}{\textbf{Utilizing device \& host memory}} &
+\procell\cellitems{\item Tensors that do not fit spill to host memory, so the program keeps running, without OOM.
+\item \code{uvm} runs on the naive code (no changes), \code{vmem}+hints runs within 1\% of the reference.} &
+\procell\cellitems{\item A naive PyTorch implementation would crash (OOM) while DRAM is unused.} \\
 \midrule
 % ---- moving data ----
 \multirow{2}{=}{\textbf{Moving data}} &
-\procell\cellitems{\item A move keeps the tensor's address, so model code and PyTorch state do not change.
-\item Any stream may reuse freed memory; it waits on the GPU, never on the host (\cref{sec:tv-allocator}).} &
-\procell\cellitems{\item Copies are queued on a stream and do not block the host.} \\
- &
-\concell\cellitems{\item Hints are placed by hand for now.
-\item Each move blocks the host thread until its copy ends.
-\item Tensors of up to \SI{1}{\mebi\byte} never move.} &
-\concell\cellitems{\item A copy makes a new tensor, and the program must switch its references to it.
-\item Freed memory is reused only on the stream that allocated it, unless the program calls \code{record\_stream}.} \\
+\procell\cellitems{
+\item A move does not change address so model code does not change.
+\item Any stream can reuse freed memory (\cref{sec:tv-allocator}).} &
+\concell\cellitems{\item A copy makes a new tensor, and requires code changes.
+\item Freed memory is reused only on its own stream.}
+ \\ &
+\concell\cellitems{\item Hints to move data are placed by hand for now.
+\item Each move blocks the host until its copy ends.} &
+\procell\cellitems{\item Copies run on a stream and do not block the host.} \\
 \midrule
 % ---- overhead and tooling ----
 \multirow{2}{=}{\textbf{Overhead and tooling}} &
-\procell\cellitems{\item No measurable time when the model fits in VRAM, and about \SI{250}{\mebi\byte} lower peak VRAM (\cref{sec:tv-eval}).
-\item One switch selects the \code{vmem}, \code{uvm} or \code{cuda} backend.} &
-\procell\cellitems{\item Mature: blocks split and merge, \code{expandable\_segments} cuts fragmentation, and memory statistics and snapshots work.} \\
- &
-\concell\cellitems{\item PyTorch's memory statistics do not work with a pluggable allocator, and \code{record\_stream} has no effect.
-\item The backend does not see the allocator's cache, so its placement decisions miss cached memory.} &
-\procell \\
+\concell\cellitems{\item The backend does not see the allocator's cache, so it can place memory poorly.
+\item PyTorch's memory statistics do not work.} &
+\procell\cellitems{
+% \item PyTorch's default allocator handles caching logic (allocator) + memory management calls (backend) together.
+\item Mature, with memory statistics and snapshots.}
+ \\ &
+\procell\cellitems{\item No measurable overhead when the model fits in VRAM.} &
+ \\
 \midrule
 % ---- several programs ----
-\textbf{Several programs} &
-\procell\cellitems{\item \vmemd enforces VRAM and host limits across processes.
-\item With the same hints, peak host memory was \SI{3.9}{\gibi\byte}, against \SI{6.5}{\gibi\byte} for UVM.} &
-\concell\cellitems{\item Each process caches on its own and sees no other process; a second program fails once the first one's cache holds the VRAM.} \\
+\textbf{Multi-tenancy} &
+\procell\cellitems{\item \vmemd sets VRAM and host limits for each process.
+\item We expect fairer sharing and a shorter total time than running the programs one by one (not yet measured, \cref{sec:next-multi}).} &
+\concell\cellitems{\item Each process caches on its own and does not communicate, so a second program can fail once the first one holds the VRAM.} \\
 \bottomrule
 \end{tabular}
-\caption{\torchvmem against PyTorch's own caching allocator. Green: advantage. Red: drawback.}
+\caption{Summary of \torchvmem against PyTorch's own caching allocator. Green: advantage. Red: drawback.}
 \label{tab:tv-summary}
 \end{table}
