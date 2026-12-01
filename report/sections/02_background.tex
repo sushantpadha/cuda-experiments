@@ -72,7 +72,14 @@ Unified Memory (UVM) returns, through \code{cudaMallocManaged}, one pointer that
 
 The Virtual Memory Management API (VMM) splits the work of \code{cudaMalloc} into separate driver calls~\citep{cuda_programming_guide,perry2020vmm}. \code{cuMemAddressReserve} reserves a virtual range with no memory behind it. \code{cuMemCreate} allocates physical memory and returns a handle. \code{cuMemMap} maps a handle onto part of a reserved range, and \code{cuMemSetAccess} grants devices access to it. Each call has an inverse: \code{cuMemAddressFree}, \code{cuMemRelease} and \code{cuMemUnmap}. Sizes must be multiples of the allocation granularity, which is \SI{2}{\mebi\byte} on our GPU.
 
-The physical memory behind a VMM handle can be device memory or pinned host memory on a NUMA node (\code{CU\_MEM\_LOCATION\_TYPE\_HOST\_NUMA})~\citep{cuda_programming_guide}. A kernel reads host-backed memory directly over PCIe, and no page moves. In our experiments, kernels read host-backed memory at about \SI{13}{\giga\byte\per\second}, against about \SI{187}{\giga\byte\per\second} for device memory.
+The physical memory behind a VMM handle can be device memory or pinned host memory on a NUMA node (\code{CU\_MEM\_LOCATION\_TYPE\_HOST\_NUMA})~\citep{cuda_programming_guide}. A kernel reads host-backed memory directly over PCIe, and no page moves. In our experiments, kernels read host-backed memory at about \SI{13}{\giga\byte\per\second}, against about \SI{187}{\giga\byte\per\second} for device memory. \Cref{fig:bg-vmm-arch} shows how the VMM calls reach the driver and the GPU.
+
+\begin{figure}[!ht]
+\centering
+\resizebox{\linewidth}{!}{\input{figures/vmm-arch.tex}}
+\caption{\textbf{The VMM architecture (reconstruction based on system-call trace and \cref{fig:bg-uvm}).} VMM has no driver of its own. Each call either updates state kept in \code{libcuda} or reaches the GPU through \code{nvidia.ko} or \code{nvidia-uvm.ko}, and only a few calls do the latter. \code{cuMemCreate} allocates memory through \code{nvidia.ko} (1), and \code{cuMemSetAccess} has \code{nvidia-uvm.ko} write the page-table entries (2). Kernels then read VRAM (3) or host memory over PCIe (4) without faults. An access with no entry ends the context (5), where UVM would migrate the page (\cref{fig:bg-uvm}). Based on our system-call trace and \citep{cuda_programming_guide,nvidia_open_gpu_modules,allen2021uvm}.}
+\label{fig:bg-vmm-arch}
+\end{figure}
 
 \subsubsection{Why NVIDIA introduced each}
 
@@ -85,7 +92,7 @@ Two NVIDIA blog posts compare these APIs in practice. The post that introduced V
 
 \begin{figure}[!ht]
 \centering
-\includegraphics[width=0.6\linewidth]{figures/vmm-grow.png}
+\includegraphics[width=0.9\linewidth]{figures/vmm-grow.png}
 \caption{\textbf{Cost of growing a buffer.} Host time per grow of a buffer whose size doubles, with \code{cudaMalloc} (\code{cuMemAlloc}), UVM (\code{cuMemAllocManaged}) and VMM (\code{cuMemMap}), with no address range reserved in advance. Reproduced from \citep{perry2020vmm}.}
 \label{fig:bg-vmm-grow}
 \end{figure}
@@ -101,7 +108,7 @@ A design that moves memory while a program runs depends on two properties of eac
 \Cref{tab:bg-sync} lists which calls block the host and which wait for GPU work. \textbf{Every VMM call blocks the host thread and takes no stream argument}, so a program cannot queue a map or an unmap behind a kernel. \textbf{A VMM call also does not wait for the kernels that use its range.} The caller must make sure that no queued kernel uses a range before it unmaps it; otherwise the kernel crashes, as our remap test in \cref{sec:tr-flaw} shows.
 % \code{cudaMemPrefetchAsync}, in contrast, is ordered in a stream. The runtime documentation adds that any CUDA call may block or synchronize for internal reasons, and that programs should not rely on this behavior~\citep{cuda_runtime_sync}.
 
-Both properties shape the later designs. \libvmem synchronizes the whole context before each move (\cref{sec:lv-impl}), and \torchvmem waits on the host for one event per block (\cref{sec:tv-migration}). Because each move blocks the host thread, the \torchvmem benchmark staggers its moves to overlap the copies with compute (\cref{sec:tv-eval}).
+Both properties shape the later designs. \libvmem synchronizes the whole context before each move (\cref{sec:lv-data}), and \torchvmem waits on the host for one event per block (\cref{sec:tv-migration}). Because each move blocks the host thread, the \torchvmem benchmark staggers its moves to overlap the copies with compute (\cref{sec:tv-eval}).
 
 \begin{table}[t]
 \centering
@@ -138,6 +145,7 @@ We timed each VMM call on our GPU, an RTX 4050 Laptop with CUDA 13.0 and driver 
 \begin{itemize}
   \item \textbf{On the device, making memory usable costs a nearly fixed \SIrange{0.16}{0.3}{\milli\second} at any size}, close to \code{cudaMalloc}.
   \item \textbf{Pinned host memory costs about \SI{115}{\micro\second\per\mebi\byte}}, mostly in create. Backing \SI{1}{\gibi\byte} took about \SI{120}{\milli\second}, longer than a kernel takes to read it once over PCIe (about \SI{80}{\milli\second}). \torchvmem avoids this cost on each move with a pool of pinned host chunks (\cref{sec:tv-hostpool}).
+  \item \textbf{Set access is the call that makes memory usable.} In our system-call trace, reserve and map never reach the kernel driver; set access writes the page-table entries. Map takes at most \SI{11}{\micro\second}, set access 83 to \SI{229}{\micro\second} on the device.
   \item \textbf{\code{cudaMallocManaged} defers its cost to the first GPU touch.} It returns in about \SI{60}{\micro\second} because it allocates nothing, and the first kernel that touches the pages pays instead. At \SI{4}{\gibi\byte} the touch took \SI{0.6}{\second}, about 1000 times the VMM sequence.
   % \item Set access was the largest part of the device cost. Release was the only device call that grew clearly with size, to \SI{1.5}{\milli\second} at \SI{4}{\gibi\byte}.
   % \item Map took under \SI{10}{\micro\second} at every size and location. Reserve and address free took between 1 and \SI{20}{\micro\second}, and read-only access cost the same as read-write access.
@@ -164,6 +172,49 @@ We timed each VMM call on our GPU, an RTX 4050 Laptop with CUDA 13.0 and driver 
 % \subsubsection{UVM and VMM compared}
 
 \Cref{tab:bg-uvm-vmm} compares the two mechanisms row by row. We take the UVM rows from the CUDA C++ Programming Guide~\citep{cuda_programming_guide} and the VMM rows from the same guide and our runs.
+\Cref{lst:bg-uvm-vmm} shows the same program on each: two buffers and a kernel that copies one into the other.
+
+\begin{lstlisting}[caption={\textbf{Two buffers and a copy kernel, with UVM and with VMM.} UVM needs one call per buffer, and the driver backs pages when the kernel first touches them. VMM reserves one range once, then creates, maps and sets access for each buffer, and the program chooses where each one lives. \code{sz} must be a multiple of the allocation granularity. Error checks are left out.}, label={lst:bg-uvm-vmm}, style=cudacode]
+// grid-stride copy: each thread copies every (grid size)-th element
+__global__ void copy(const int *src, int *dst, size_t n) {
+    for (size_t i = blockIdx.x * (size_t)blockDim.x + threadIdx.x; i < n;
+         i += (size_t)gridDim.x * blockDim.x)
+        dst[i] = src[i];
+}
+
+// ---- UVM ----
+int *a, *b;
+cudaMallocManaged(&a, sz);                        // addresses only, no pages yet
+cudaMallocManaged(&b, sz);
+copy<<<160, 256>>>(a, b, sz / sizeof(int));       // pages migrate on fault
+cudaDeviceSynchronize();
+cudaFree(a); cudaFree(b);                         // one call frees each buffer
+
+// ---- VMM ----
+// one-time setup: what to allocate and who may access it
+CUmemAllocationProp prop = {};
+prop.type = CU_MEM_ALLOCATION_TYPE_PINNED;        // backing never migrates
+prop.location.type = CU_MEM_LOCATION_TYPE_DEVICE; // or ..._HOST_NUMA
+CUmemAccessDesc rw = {};
+rw.location.type = CU_MEM_LOCATION_TYPE_DEVICE;   // the GPU gets access
+rw.flags = CU_MEM_ACCESS_FLAGS_PROT_READWRITE;
+
+CUdeviceptr va;                                   // one virtual range
+CUmemGenericAllocationHandle h[2];
+cuMemAddressReserve(&va, 2 * sz, 0, 0, 0);        // once: room for both
+for (int i = 0; i < 2; ++i) {                     // per buffer
+    cuMemCreate(&h[i], sz, &prop, 0);             // physical memory
+    cuMemMap(va + i * sz, sz, 0, h[i], 0);        // back part of the range
+    cuMemSetAccess(va + i * sz, sz, &rw, 1);      // GPU may now touch it
+}
+copy<<<160, 256>>>((int *)va, (int *)(va + sz), sz / sizeof(int)); // no faults
+cuCtxSynchronize();                               // unmap does not wait for kernels
+for (int i = 0; i < 2; ++i) {                     // teardown, in reverse
+    cuMemUnmap(va + i * sz, sz);
+    cuMemRelease(h[i]);                           // frees the memory once unmapped
+}
+cuMemAddressFree(va, 2 * sz);
+\end{lstlisting}
 
 \begin{table}[t]
 \centering
@@ -190,7 +241,7 @@ Four differences matter for this project.
 
 \begin{itemize}
   \item VMM can map separately created handles behind one contiguous virtual range. A UVM allocation has one fixed size. PyTorch's \code{expandable\_segments} allocator relies on this property.
-  \item VMM residency is exact. \code{cudaMemAdvise} is advisory, and the driver may ignore it. Once \code{cuMemMap} returns, the mapping exists. The \code{remap} primitive in \cref{sec:transparent} depends on this property, because it must know when a swap between device and host memory has finished.
+  \item VMM residency is exact. \code{cudaMemAdvise} is advisory, and the driver may ignore it. Once \code{cuMemMap} and \code{cuMemSetAccess} return, the mapping exists. The \code{remap} primitive in \cref{sec:transparent} depends on this property, because it must know when a swap between device and host memory has finished.
   \item A VMM handle can be mapped into several processes at once, and each process can change its own mapping while others keep theirs. UVM has no equivalent.
   \item VMM has no fault handler. In our experiments, a kernel that read a range after \code{cuMemUnmap} crashed. UVM is built around a fault handler. A library on VMM must therefore keep every range mapped while a kernel may use it.
 \end{itemize}

@@ -4,7 +4,7 @@
 \vmmlanes{\W}{
     0/-0.75/blue!5/{\textbf{Our code}},
     -0.75/-2.95/orange!6/{\textbf{CUDA driver API}\\\code{libcuda.so}},
-    -2.95/-4.55/green!6/{\textbf{Kernel driver}\\\code{nvidia.ko}},
+    -2.95/-4.55/green!6/{\textbf{Kernel driver}\\\code{nvidia.ko},\\\code{nvidia-uvm.ko}},
     -4.55/-6.1/violet!6/{\textbf{GPU}\\SM, GMMU, page table},
     -6.1/-6.75/cyan!7/{\textbf{VRAM}},
     -6.75/-7.2/black!8/{\textbf{PCIe link}},
@@ -24,9 +24,8 @@
 \stp{a11}{2.0,-0.9}{1}{call}{cuMemGetAllocationGranularity(\\\ \ \&g, \&prop, MINIMUM)\ \ \textsf{\textit{g = 2 MiB}}}
 \nxt{a12}{a11}{2}{call}{cuMemAddressReserve(\&va, size, g, 0, 0)}
 \draw[ctl] (A1.south) -- (A1.south |- a11.north);
-\stp{d12}{2.0,-3.1}{2}{eff}{reserve the virtual range [va, va+size); no memory and no page-table entries yet}
-\coordinate (G1) at (6.35,0);
-\draw[ctl] (a12.east) -- (a12.east -| G1) |- (d12.east);
+\stp{d12}{2.0,-2.1}{2}{eff}{keep the range [va, va+size)\\no memory, no page-table entries}
+\draw[ctl] (a12.south -| d12.north) -- (d12.north);
 \foreach \i in {0,...,4} \node[pte, fill=white] (p1\i) at ({2.3+0.36*\i},-5.2) {--};
 \node[lbl] at (4.25,-5.2) {no valid entries};
 \draw[ctl] (d12.south -| p12.north) -- (p12.north);
@@ -39,19 +38,19 @@
 \node[note, anchor=north west, text width=4.0cm] at ([yshift=-3pt]a23.south west) {p is an offset in the range; to extend the range, repeat 1 to 3 at the next offset.};
 \draw[ctl] (A2.south) -- (A2.south |- a21.north);
 \stp{d21}{7.05,-3.1}{1}{eff}{VRAM: allocate it. Host: allocate pages and pin them}
-\nxt{d22}{d21}{2}{eff}{bind [p, p+sz) to h}
-\nxt{d23}{d22}{3}{eff}{write page-table entries}
+\nxt{d22}{d21}{3}{eff}{\code{nvidia-uvm.ko}:\\write page-table entries}
+\node[num, anchor=east] at ([xshift=-10pt]d22.west) {2};
 % the three calls share one line into the driver; numbers pair each call with its driver work
 \coordinate (G2) at (11.35,0);
 \foreach \k in {1,2,3} \draw[black!80, thin] (a2\k.east) -- (a2\k.east -| G2);
-\draw[black!80, thin] (a21.east -| G2) -- (d23.east -| G2);
-\foreach \k in {1,2,3} \draw[ctl] (d2\k.east -| G2) -- (d2\k.east);
+\draw[black!80, thin] (a21.east -| G2) -- (d22.east -| G2);
+\foreach \k in {1,2} \draw[ctl] (d2\k.east -| G2) -- (d2\k.east);
 \node[pte, fill=cyan!35] (p21) at (7.35,-5.2) {V};
 \node[pte, fill=cyan!35] (p22) at (7.71,-5.2) {V};
 \node[pte, fill=black!20] (p23) at (8.07,-5.2) {S};
 \foreach \i in {3,4} \node[pte, fill=white] at ({7.35+0.36*\i},-5.2) {--};
 \node[lbl] at (9.3,-5.2) {page table after 3};
-\draw[ctl] (d23.south -| p22.north) -- (p22.north);
+\draw[ctl] (d22.south -| p22.north) -- (p22.north);
 \node[memv, minimum width=0.72cm] (v2) at (7.53,-6.425) {h};
 \node[memh, minimum width=0.72cm] (hh2) at (8.07,-7.55) {h};
 \draw[pts] (p21.south) -- (p21.south |- v2.north);

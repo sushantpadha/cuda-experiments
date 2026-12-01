@@ -24,7 +24,7 @@
 \maketitle
 
 \begin{abstract}
-Consumer GPUs run workloads whose memory often exceeds their VRAM, while a larger host memory sits behind a much slower PCIe link. When data does not fit, CUDA programs either fail, or use Unified Memory and let the driver migrate pages on demand, which wastes the link and decides placement for the whole device. We observe that CUDA's virtual memory management interface lets a userspace program choose, for each range of memory, whether VRAM or pinned host memory backs it, and that kernels can read host-backed ranges in place. Based on this, we treat VRAM and host memory as one two-tier memory, shared by several programs, with no driver changes. We first show that such moves cannot be done transparently without driver changes. We then build \libvmem, a userspace allocator library that programs call directly, and \vmemd, a broker that decides placement of each chunk and enforces VRAM and host limits across processes. Finally, we build \torchvmem, which makes \libvmem the allocator of an unmodified PyTorch program. In our experiments on a \SI{6}{\giga\byte} laptop GPU, \libvmem finished a four-process image workload 2.8$\times$ faster than UVM with the same hints, and \torchvmem ran an \SI{8}{\gibi\byte} model forward-pass within 1\% of hand-written offload in PyTorch while using 40\% less host memory than UVM with the same hints. We close with next steps: non-blocking moves and a call that rebalances memory across programs.
+Consumer GPUs run workloads whose memory often exceeds their VRAM, while a larger host memory sits behind a much slower PCIe link. When data does not fit, CUDA programs either fail, use Unified Memory and let the driver migrate pages on demand, which wastes the link and decides placement for the whole device, or manage the two tiers themselves for one workload. We observe that CUDA's virtual memory management interface lets a userspace program choose, for each range of memory, whether VRAM or pinned host memory backs it, and that kernels can read host-backed ranges in place. Based on this, we treat VRAM and host memory as one two-tier memory, shared by several programs, with no driver changes. We first show that such moves cannot be done transparently without driver changes. We then build \libvmem, a userspace allocator library that programs call directly, and \vmemd, a broker that decides placement of each chunk and enforces VRAM and host limits across processes. Finally, we build \torchvmem, which makes \libvmem the allocator of an unmodified PyTorch program. In our experiments on a \SI{6}{\giga\byte} laptop GPU, \libvmem finished a four-process image workload 2.8$\times$ faster than UVM with the same hints, and \torchvmem ran an \SI{8}{\gibi\byte} model forward-pass within 1\% of hand-written offload in PyTorch while using 40\% less host memory than UVM with the same hints. We close with next steps: non-blocking moves and a call that rebalances memory across programs.
 \end{abstract}
 
 \tableofcontents
@@ -45,6 +45,8 @@ Consumer GPUs run workloads whose memory often exceeds their VRAM, while a large
 \bibliographystyle{unsrtnat}
 \bibliography{references}
 
+\appendix
+\input{sections/09b_genai}
 \input{sections/10_appendix}
 
 \end{document}

@@ -7,6 +7,7 @@ Scratch experiments that led to `primitives/` and `libvmem/`. Results here are p
 | `VMMVector/` | a growable vector on VMM: one reserved range, physical chunks mapped in as it grows |
 | `VMMRemapShared/` | a remap primitive (move backing between VRAM and host, same address) and a multi-process shared allocator built on it |
 | `vmm-latency/` | per-call latency of the VMM API from 2 MiB to 4 GiB, compared with `cudaMalloc` and `cudaMallocManaged` |
+| `vmm-strace/` | which VMM calls reach the kernel driver, from `strace` of each call: only create and set access do |
 | `ctx-overhead/` | VRAM taken by one process's CUDA context (lazy, eager, MPS) |
 | `lookups/2A/` | probes for compute sharing: time slicing vs. MPS vs. green contexts, and VMM behavior under each |
 | `lookups/2B/` | probes for eviction signals without hardware access bits: launch-argument scanning, slowdown, block hashing |

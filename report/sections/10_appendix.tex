@@ -1,4 +1,3 @@
-\appendix
 \section{Experimental setup}
 \label{app:setup}
 
@@ -34,7 +33,7 @@ its own and has a README with details.
 Path & Contents \\
 \midrule
 \code{libvmem/src/} & the header-only allocator (\code{libvmem.cuh}), the backend interface, the broker protocol, and the \code{cuda}, \code{uvm} and \code{vmem} backends (\cref{sec:libvmem}) \\
-\code{libvmem/daemon/} & \vmemd and its configuration file with the VRAM, host and context limits (\cref{sec:lv-impl}) \\
+\code{libvmem/daemon/} & \vmemd and its configuration file with the VRAM, host and context limits (\cref{sec:lv-control}) \\
 \code{libvmem/tests/} & unit, broker, stress and workload tests; \code{RESULTS.md} holds the results of \cref{sec:lv-results} \\
 \code{libvmem/analysis/} & memory traces and plots of the workload tests (\cref{fig:lv-image}) \\
 \code{libvmem/torch/} & \torchvmem: the allocator for PyTorch (\code{alloc.cpp}) and the Python module (\code{torchvmem.py}) (\cref{sec:torchvmem}) \\
@@ -42,6 +41,7 @@ Path & Contents \\
 \code{libvmem/torch/bench/} & the inference benchmark of \cref{sec:tv-eval} and its run scripts \\
 \code{primitives/} & the VMM primitives, the \code{.vm} action runner and the remap test of \cref{sec:transparent} \\
 \code{experiments/vmm-latency/} & the VMM call study of \cref{sec:bg-sync} \\
+\code{experiments/vmm-strace/} & the system-call trace of the VMM calls (\cref{fig:bg-vmm-arch}) \\
 \code{experiments/ctx-overhead/} & VRAM taken by a CUDA context, with and without MPS \\
 \code{experiments/lookups/} & probes for compute sharing under MPS (\cref{sec:bg-mps}) and for eviction signals \\
 \code{experiments/} (other) & earlier prototypes (a growable vector on VMM, a multi-process remap allocator) and warm-up programs \\
@@ -94,5 +94,8 @@ make test-torch                        # tests on the cuda, uvm and vmem backend
 make test N=1                          # also: make run N=1, make fuzz
 
 # VMM call study (from experiments/vmm-latency/)
+./run.sh
+
+# VMM system-call trace (from experiments/vmm-strace/)
 ./run.sh
 \end{lstlisting}

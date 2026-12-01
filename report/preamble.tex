@@ -115,6 +115,17 @@
 }
 \lstset{style=cppcode}
 
+% c++ with cuda keywords; driver, runtime and libvmem calls in blue
+\lstdefinestyle{cudacode}{
+    style=cppcode,
+    language=C++,
+    morekeywords={__global__, size_t},
+    emph={cudaMallocManaged, cudaDeviceSynchronize, cudaFree, cudaMemset,
+          cuMemAddressReserve, cuMemCreate, cuMemMap, cuMemSetAccess, cuCtxSynchronize,
+          cuMemUnmap, cuMemRelease, cuMemAddressFree, init, alloc, evict, prefetch, free, shutdown},
+    emphstyle=\color{blue},
+}
+
 \lstdefinestyle{pycode}{
     language=Python,
     basicstyle=\ttfamily\small,

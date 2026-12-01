@@ -24,14 +24,15 @@ Our PCIe 4.0 x8 link & -- & \SI{16}{\giga\byte\per\second}; \SI{13}{\giga\byte\p
 \end{tabular}
 \end{table}
 
-Many workloads need more memory than such a GPU has, for example a large model, a long input, or several programs sharing one GPU. CUDA then gives a program two common options, and both cost performance.
+Many workloads need more memory than such a GPU has, for example a large model, a long input, or several programs sharing one GPU. CUDA then gives a program three common options, and each has a cost.
 
 \begin{itemize}
   \item The program can ask for memory that lives only on the GPU. When VRAM runs out, the request fails. The program must shrink its job or stop, even though the host has free memory.
   \item The program can ask for memory that the driver moves between host and GPU on demand. The program keeps running, but each access to data that is not on the GPU waits while the driver moves the data. This waiting can cost a large share of the link's speed.
+  \item The application can manage the two tiers itself. PyTorch, for example, keeps its own pool of GPU memory and copies tensors to and from pinned host memory with explicit calls~\citep{pytorch_cuda_semantics}. Underneath, it uses the same CUDA calls, but it can tune placement and moves to its own workload. This is done on a per-instance basis and is not designed for several programs that share one GPU.
 \end{itemize}
 
-A third option is zero-copy access: a kernel reads host memory directly over the link, with no move. \Cref{fig:intro-oversub} shows that once the data is larger than VRAM, zero-copy access keeps a steady read rate, while on-demand moves slow down or collapse~\citep{garg2021oversub}.
+Another option is zero-copy access: a kernel reads host memory directly over the link, with no move. \Cref{fig:intro-oversub} shows that once the data is larger than VRAM, zero-copy access keeps a steady read rate, while on-demand moves slow down or collapse~\citep{garg2021oversub}.
 
 \begin{figure}[!ht]
 \centering
@@ -46,19 +47,19 @@ A third option is zero-copy access: a kernel reads host memory directly over the
 \includegraphics[width=\linewidth]{figures/uvm-oversub-zerocopy.png}
 \caption{Zero-copy reads of pinned host memory.}
 \end{subfigure}
-\caption{\textbf{On-demand moves against zero-copy reads.} Read bandwidth of three access patterns (grid-stride, block-stride and random per warp) against the oversubscription factor (data size divided by VRAM size), on an A100 GPU with a PCIe 4.0 link to an x86 host. With on-demand moves, kernels read at 4 to \SI{12}{\giga\byte\per\second}, and random access falls to almost zero once the data exceeds VRAM. With zero-copy access, they read at 17 to \SI{23}{\giga\byte\per\second} at every size, and random access holds 3 to \SI{4}{\giga\byte\per\second}. Reproduced from \citep{garg2021oversub}.}
+\caption{\textbf{On-demand moves against zero-copy reads.} Read bandwidth of three access patterns (grid-stride, block-stride and random per warp) against the oversubscription factor (data size divided by VRAM size), on an A100 GPU with a PCIe 4.0 link to an x86 host. With on-demand moves, page-fault handling is the bottleneck, so the link stays underused even when the data fits in VRAM. Zero-copy reads take no faults and use close to the full link bandwidth. Reproduced from \citep{garg2021oversub}.}
 \label{fig:intro-oversub}
 \end{figure}
 
-Neither common option uses the machine well. Memory that lives only on the GPU wastes the host's DRAM. On-demand moves waste the link. Zero-copy access uses both, but it is slower than VRAM for data that a kernel reads many times, so it suits only part of the data. A program on its own cannot easily choose, for each piece of data, where it should live.
+The first two options do not use the machine well. Memory that lives only on the GPU wastes the host's DRAM. On-demand moves waste the link. Zero-copy access uses both, but it is slower than VRAM for data that a kernel reads many times, so it suits only part of the data. A program on its own cannot easily choose, for each piece of data, where it should live.
 
-The problem grows when several programs share one GPU. The driver then decides which data stays in VRAM for the whole GPU, and it does not know which program needs its memory most.
+The problem grows when several programs share one GPU. With UVM, the driver then decides which data stays in VRAM for the whole GPU, and it does not know which program needs its memory most.
 One could change the GPU driver to make better choices. But a driver change targets one driver version, needs a port and new testing for every release, and must be installed on every machine with administrator rights, which users of shared clusters often lack.
 
 \subsection{Goal}
 \label{sec:intro-goal}
 
-Our goal is to let several programs oversubscribe one GPU by virtualizing VRAM and host DRAM as a single two-tier memory, managed in userspace on the stock driver.
+Our goal is to use VRAM and host DRAM efficiently as one two-tier memory when GPU workloads oversubscribe the device, and choose data placement via application-level hints to use the VRAM path and the zero-copy path and keep the migration overhead low. All of this runs in userspace on the stock driver, for one program or for several programs that share the GPU.
 
 \begin{figure}[!ht]
 \centering

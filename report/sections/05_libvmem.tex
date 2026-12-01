@@ -13,47 +13,63 @@ Neither standard option serves several processes that share one GPU. With \code{
 
 \libvmem is designed for requirements 1 to 6 of \cref{tab:related-goals}, and meets requirement 7 only through hints. Requirements 3 and 6 follow from the design: it runs in userspace on the stock driver, and it moves a chunk only after the application has declared it idle. Our benchmarks test requirements 1, 2, 4 and 5 (\cref{sec:lv-results}).
 
-\subsection{Design}
+\subsection{Design \& Implementation}
 \label{sec:lv-design}
 
-\libvmem has three layers. Each layer sees less than the one above it.
+\libvmem has two parts (\cref{fig:lv-arch}). A library inside each application hands out pointers and creates, maps and moves the memory behind them. A broker, \vmemd, runs once per machine and decides where each new chunk goes and whether a chunk may move. The broker never touches GPU memory. We call the library the data plane and the broker the control plane.
+
+We focussed on these three rules for the high-level design.
+
+\begin{enumerate}
+  \item Data is only moved when the application calls \code{evict(p)} or \code{prefetch(p)}, which ensures that data under use is not being moved.
+  \item Simple rule for placing new data: a new chunk goes to VRAM if there is room and to pinned host memory otherwise.
+  \item A shared broker/daemon (\vmemd) counts the device and host memory of every process against global limits, this is used to enforce limits in multi-tenant settings.
+\end{enumerate}
+
+\subsubsection{Architecture}
+\label{sec:lv-arch}
+
+\libvmem has three layers that build in abstraction.
 
 \begin{itemize}
-  \item The allocator runs inside the application. It hands out the pointers
-    the application uses and packs small objects into shared chunks.
-  \item The backend, also inside the application, creates, maps, moves and
-    frees chunks. A chunk is a multiple of \SI{2}{\mebi\byte}.
-  \item The broker, \vmemd, is one daemon for the whole machine. It sees only
-    the size and location of each chunk of each process.
+  \item The allocator runs inside the application. It hands out the pointers the application uses and packs small objects into shared chunks. It runs the allocator logic and memory management bookkeeping.
+  \item The backend, also inside the application, creates, maps, moves and frees chunks. A chunk is a multiple of \SI{2}{\mebi\byte}. We have one backend for every ``style'' of memory allocation calls (\uvm, \code{cuda} and \code{vmem}, which uses VMM, either local-only or with the \vmemd broker).
+  \item The broker, \vmemd, sees only the size and location of each chunk of each process. It acts a point with information from all processes used to advise the actual placement of new data and moving of existing data in the processes.
 \end{itemize}
 
-Three rules shape the design. First, memory that is in use never moves. Data
-moves only when the application calls \code{evict(p)} or \code{prefetch(p)},
-and with that call it promises that \code{p} is idle. Second, a new chunk is
-placed once. It goes to VRAM if there is room and to pinned host memory
-otherwise. Kernels read a host chunk over PCIe, so a full device slows a
-process down but does not stop it. Third, \vmemd counts the device and host
-bytes of every process against global limits. It picks the location of each
-new chunk, and it grants or refuses each move. It holds no memory itself.
+\Cref{fig:lv-arch} shows three processes on one GPU. Only \code{vmem} backend talks to \vmemd over a Unix socket, drawn dashed. The socket carries only sizes, locations and grants. Each process maps its own memory, so no memory handle crosses a process boundary.
 
-The application sees a small API:
+\Cref{lst:lv-api} shows the five calls in a program that streams images through VRAM.
 
-\begin{lstlisting}[language=C++]
-vmem::init({.backend = vmem::Kind::Vmem});
-float *p = vmem::alloc<float>(n);   // nullptr when out of memory
-vmem::Status s = vmem::evict(p);    // p is idle: move it to host
-s = vmem::prefetch(p);              // move it back to the device
-vmem::free(p);
+\begin{lstlisting}[style=cudacode, caption={\textbf{A program on \libvmem.} Each image waits in host memory and moves to VRAM only for its own kernel. \code{fill}, \code{sharpen}, \code{N} and \code{n} are defined elsewhere; error checks are left out.}, label={lst:lv-api}]
+// the vmem backend; it joins vmemd if one runs, else works alone
+vmem::init({.backend = vmem::Kind::Vmem, .name = "image"});
+
+float *img[N];
+for (int i = 0; i < N; ++i) {
+    img[i] = vmem::alloc<float>(n);       // VRAM if there is room, else pinned host
+    if (!img[i]) return 1;                // nullptr: out of memory
+    fill(img[i], n);
+    vmem::evict(img[i]);                  // idle until its turn: move it to host
+}
+float *out = vmem::alloc<float>(n);
+
+for (int i = 0; i < N; ++i) {
+    vmem::prefetch(img[i]);               // back to VRAM; if refused, read over PCIe
+    sharpen<<<grid, block>>>(img[i], out, n);
+    vmem::evict(img[i]);                  // waits for the kernel, then moves to host
+}
+for (float *p : img) vmem::free(p);
+vmem::free(out);
+vmem::shutdown();
 \end{lstlisting}
 
 The allocator works on top of three backends with one interface. The
 \code{vmem} backend uses VMM and is the one this section describes. The
 \code{cuda} backend uses \code{cudaMalloc} and cannot move memory. The
 \code{uvm} backend uses \code{cudaMallocManaged} and turns each hint into a
-blocking \code{cudaMemPrefetchAsync}. Every test and workload runs unchanged
+\code{cudaMemPrefetchAsync}. Every test and workload runs unchanged
 on all three, so the baselines run the same code as \libvmem.
-
-\Cref{fig:lv-arch} shows the layers for several processes on one GPU.
 
 \begin{figure}[!ht]
 \centering
@@ -83,36 +99,12 @@ on all three, so the baselines run the same code as \libvmem.
 \label{fig:lv-arch}
 \end{figure}
 
-\subsection{Implementation}
-\label{sec:lv-impl}
+\subsubsection{Control plane}
+\label{sec:lv-control}
 
-\Cref{fig:lv-life} shows the life cycle of a chunk.
+\vmemd makes two decisions. When a backend creates a chunk, the broker places it in VRAM or in pinned host memory, depending on its VRAM limit. When a backend asks to move a chunk, the broker checks the limit of the target tier and grants or refuses the move. When the broker is not running, each backend decides on its own (\cref{sec:lv-impl}).
 
-\begin{figure}[!ht]
-\centering
-\begin{tikzpicture}[
-  st/.style={draw, rounded corners=6pt, font=\footnotesize, align=center, minimum width=2.4cm, minimum height=0.8cm},
-  arr/.style={-{Stealth[length=2mm]}},
-  lab/.style={font=\scriptsize, align=center}]
-\node[font=\footnotesize] (start) at (0,0) {\code{alloc}};
-\node[st] (dev) at (3.5,0.9) {mapped on device};
-\node[st] (host) at (3.5,-0.9) {mapped on host};
-\node[st] (gone) at (7.5,0) {freed};
-\draw[arr] (start) -- node[lab, above, sloped] {room} (dev);
-\draw[arr] (start) -- node[lab, below, sloped] {full} (host);
-\draw[arr] (dev.south east) ++(-0.4,0) to[bend left=25] node[lab, right] {\code{evict}} ($(host.north east)+(-0.4,0)$);
-\draw[arr] (host.north west) ++(0.4,0) to[bend left=25] node[lab, left] {\code{prefetch}} ($(dev.south west)+(0.4,0)$);
-\draw[arr] (dev) -- node[lab, above, sloped] {\code{free}} (gone);
-\draw[arr] (host) -- node[lab, below, sloped] {\code{free}} (gone);
-\node[lab] at (3.75,-1.85) {objects of at most \SI{1}{\mebi\byte} share a chunk and never move};
-\end{tikzpicture}
-\caption{\textbf{Life cycle of a chunk.} \vmemd picks the location of a new chunk. A chunk moves only on an \code{evict} or \code{prefetch} hint that \vmemd grants, and it keeps its address in both states.}
-\label{fig:lv-life}
-\end{figure}
-
-% \libvmem is a header-only C++ library of about 950 lines, and \vmemd is about
-% 480 lines of C++.
-\libvmem has a control plane and a data plane. The control plane is what an operator sets before the programs run: which backend to use, how much memory the broker may hand out, and how chunks are sized. The data plane is the path that every allocation, move and free takes while the programs run. \Cref{tab:lv-config} lists the control-plane settings.
+An operator sets the limits and the other settings before the programs run (\cref{tab:lv-config}).
 
 \begin{table}[!ht]
 \centering
@@ -145,7 +137,50 @@ measurements a bare context took \SI{90}{\mebi\byte} and a context with cuBLAS
 loaded took \SI{102}{\mebi\byte}. The broker adds a fixed amount per process
 for this, \SI{100}{\mebi\byte} in our runs.
 
-The rest of this section describes the data plane. \Cref{fig:lv-calls} traces a create and a move on the \code{vmem} backend with \vmemd, and the same two calls on the \code{uvm} backend.
+\subsubsection{Data plane}
+\label{sec:lv-data}
+
+\Cref{fig:lv-life} shows the life of a chunk. It starts in VRAM or in host memory and moves between the two on \code{evict} and \code{prefetch}. It keeps its address in both, as in \cref{sec:related-va}.
+
+\begin{figure}[!ht]
+\centering
+\begin{tikzpicture}[
+  st/.style={draw, rounded corners=6pt, font=\footnotesize, align=center, minimum width=2.4cm, minimum height=0.8cm},
+  arr/.style={-{Stealth[length=2mm]}},
+  lab/.style={font=\scriptsize, align=center}]
+\node[font=\footnotesize] (start) at (0,0) {\code{alloc}};
+\node[st] (dev) at (3.5,0.9) {mapped on device};
+\node[st] (host) at (3.5,-0.9) {mapped on host};
+\node[st] (gone) at (7.5,0) {freed};
+\draw[arr] (start) -- node[lab, above, sloped] {room} (dev);
+\draw[arr] (start) -- node[lab, below, sloped] {full} (host);
+\draw[arr] (dev.south east) ++(-0.4,0) to[bend left=25] node[lab, right] {\code{evict}} ($(host.north east)+(-0.4,0)$);
+\draw[arr] (host.north west) ++(0.4,0) to[bend left=25] node[lab, left] {\code{prefetch}} ($(dev.south west)+(0.4,0)$);
+\draw[arr] (dev) -- node[lab, above, sloped] {\code{free}} (gone);
+\draw[arr] (host) -- node[lab, below, sloped] {\code{free}} (gone);
+\node[lab] at (3.75,-1.85) {objects of at most \SI{1}{\mebi\byte} share a chunk and never move};
+\end{tikzpicture}
+\caption{\textbf{Life cycle of a chunk.} \vmemd picks the location of a new chunk. A chunk moves only on an \code{evict} or \code{prefetch} hint that \vmemd grants, and it keeps its address in both states.}
+\label{fig:lv-life}
+\end{figure}
+
+\paragraph{Two pools.} The allocator sends requests of at most
+\SI{1}{\mebi\byte} to a small pool. It packs them into shared
+\SI{2}{\mebi\byte} chunks with power-of-two slots, and these objects never
+move. Each larger request gets its own chunk, rounded up to
+\SI{2}{\mebi\byte}, and only these chunks can move. We took the
+\SI{1}{\mebi\byte} threshold from PyTorch's caching allocator
+(\cref{sec:bg-pytorch}).
+
+\paragraph{Moving a chunk.} Before every move and every free, the allocator
+calls \code{cuCtxSynchronize}, so no kernel of the process is running. The
+backend then creates new memory at the target, copies the data into it, unmaps
+the old memory, and maps the new memory at the same address. If the new
+memory fails to map, the backend maps the old memory back. A failed move
+therefore leaves the chunk as it was, and the pointers the application holds
+stay valid after a successful one. Each hint blocks until the copy is done.
+
+\Cref{fig:lv-calls} shows the messages behind a create and a move. On a create, the backend sends \code{Alloc} and gets a location back. On an evict, it sends \code{Move}, waits for the grant, copies and swaps the memory, and reports \code{MoveDone}. The \code{uvm} backend makes the same two calls straight to the driver, which counts nothing and never refuses.
 
 \begin{figure}[!ht]
 \centering
@@ -199,46 +234,32 @@ The rest of this section describes the data plane. \Cref{fig:lv-calls} traces a 
 \label{fig:lv-calls}
 \end{figure}
 
+\subsubsection{Talking to the broker}
+\label{sec:lv-impl}
 
+% \libvmem is a header-only C++ library of about 950 lines, and \vmemd is about
+% 480 lines of C++.
+Each process connects to \vmemd over a
+Unix socket. The backend waits for the broker's reply before each create and
+each move. It reports frees and completed moves without waiting for a reply.
+When a process crashes, the driver frees its memory, its socket closes, and
+the broker drops its counts. When the broker is not running, the backend
+works alone. It places chunks on the device until \code{cuMemCreate} fails,
+then on the host, and it carries out every move. It reports all its live
+chunks to the broker when it reconnects.
 
-\paragraph{Two pools.} The allocator sends requests of at most
-\SI{1}{\mebi\byte} to a small pool. It packs them into shared
-\SI{2}{\mebi\byte} chunks with power-of-two slots, and these objects never
-move. Each larger request gets its own chunk, rounded up to
-\SI{2}{\mebi\byte}, and only these chunks can move. We took the
-\SI{1}{\mebi\byte} threshold from PyTorch's caching allocator
-(\cref{sec:bg-pytorch}).
-
-\paragraph{Moving a chunk.} Before every move and every free, the allocator
-calls \code{cuCtxSynchronize}, so no kernel of the process is running. The
-backend then creates new memory at the target, copies the data into it, unmaps
-the old memory, and maps the new memory at the same address. If the new
-memory fails to map, the backend maps the old memory back. A failed move
-therefore leaves the chunk as it was, and the pointers the application holds
-stay valid after a successful one. Each hint blocks until the copy is done.
-
-\paragraph{Talking to the broker.} Each process connects to \vmemd over a
-Unix socket. The backend asks the broker where to place each new chunk and
-asks for a grant before each move. It reports frees and completed moves
-without waiting for a reply. The broker never touches GPU memory: each
-process creates and maps its own chunks, and no memory handle crosses a
-process boundary. When a process crashes, the driver frees its memory, its
-socket closes, and the broker drops its counts. When the broker is not
-running, the backend works alone. It places chunks on the device until
-\code{cuMemCreate} fails, then on the host, and it carries out every move. It
-reports all its live chunks to the broker when it reconnects.
 
 \subsection{Evaluation}
 \label{sec:lv-results}
 
-\paragraph{Overview.} In the evaluation we resolve three questions. Do all programs
-finish with correct results when together they need more memory than the VRAM
-(requirements 1 and 2 in \cref{tab:related-goals})? How does their run time compare
-with UVM? How much pinned host memory does spilling cost, and can \vmemd cap
-it (requirement 5)? The answers depend on how a program uses memory (requirement 4). For a
-program that reuses its data, efficient placement matters more; and for a program that streams
-data larger than the VRAM, moving data at the right time matters more.
-We test both patterns, alone and together.
+\paragraph{Overview.} The evaluation answers four questions.
+\begin{itemize}
+  \item[\textbf{Q1}] Four processes together need more than the \SI{6141}{\mebi\byte} of VRAM. Do they all finish with correct results?
+  \item[\textbf{Q2}] How long do the four processes take with \libvmem, against \code{cudaMalloc} and against managed memory with and without hints?
+  \item[\textbf{Q3}] How much pinned host memory does spilling take, and does \vmemd hold it to its \SI{3000}{\mebi\byte} limit?
+  \item[\textbf{Q4}] How do the answers differ between a workload that reuses its data (GEMM), one that streams data larger than the VRAM (image), and a mix of the two?
+\end{itemize}
+For a program that reuses its data, efficient placement matters more; for a program that streams data larger than the VRAM, moving data at the right time matters more.
 
 \paragraph{Setup.} All tests ran on the laptop described in
 \cref{app:setup}, with \SI{6141}{\mebi\byte} of VRAM. Four processes ran at
@@ -258,7 +279,7 @@ context.
 
 \paragraph{Workloads.} We wrote three workloads. Each process checks its
 results against a computation on the host. Every workload exceeds the VRAM
-once the CUDA contexts are counted (\cref{sec:lv-impl}).
+once the CUDA contexts are counted (\cref{sec:lv-control}).
 
 \begin{itemize}
   \item GEMM models a program with a fixed footprint. Each process allocates
@@ -303,26 +324,26 @@ hints that moved data in each \code{vmem} run (shaded).}
 experiments we observed the following.
 
 \begin{itemize}
-  \item \code{cuda} ran out of memory in all three workloads. Every other
+  \item \textbf{(Q1)} \code{cuda} ran out of memory in all three workloads. Every other
     configuration finished, and every process passed its result checks.
-  \item \textbf{image workload:} \code{vmem} + \vmemd took \SI{3.1}{\second},
+  \item \textbf{(Q2, Q4) image workload:} \code{vmem} + \vmemd took \SI{3.1}{\second},
     2.8 times faster than \code{uvm} (\SI{8.8}{\second}). \code{raw} took
     \SI{13.0}{\second}: without hints, the driver moves each image in on page
     faults while the filter runs, whereas \code{uvm} moves it beforehand.
-  \item \textbf{GEMM workload:} (no hints) all configurations took
+  \item \textbf{(Q2, Q4) GEMM workload:} (no hints) all configurations took
     about \SI{21}{\second}. Placing part of the matrices in host memory cost
     no measurable time.
-  \item \textbf{mix workload:} both \code{vmem} configurations took about
+  \item \textbf{(Q2, Q4) mix workload:} both \code{vmem} configurations took about
     \SI{8.5}{\second}, against about \SI{13}{\second} for \code{uvm} and
     \code{raw}. Hints did not speed up UVM here.
-  \item \textbf{Pinned host memory costs:} In
+  \item \textbf{(Q3) Pinned host memory costs:} In
     the image workload, peak DRAM of \code{vmem} local rose by
     \SI{6917}{\mebi\byte}, and \vmemd held it to \SI{3347}{\mebi\byte}
     (\cref{fig:lv-image}). This is above the \SI{3000}{\mebi\byte} host
     limit because peak DRAM is measured from the free memory of the whole
     machine. The excess, about \SI{350}{\mebi\byte}, is host memory that the
     broker does not count, mainly the CUDA runtime of each process.
-  \item \textbf{Eviction hints:} At its host limit, \textbf{\vmemd refused 29 evictions} (range 27 to 30) in
+  \item \textbf{(Q2, Q3) Eviction hints:} At its host limit, \textbf{\vmemd refused 29 evictions} (range 27 to 30) in
     the image workload. Those images stayed on the device, 22 later
     prefetches found them already there, and only 69 hints moved data,
     against 120 in \code{vmem} local. \textbf{We think these saved copies make

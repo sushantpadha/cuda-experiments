@@ -1,0 +1,45 @@
+% vmm architecture: who allocates, who writes the page table, how a kernel reaches each chunk (styles: vmm-common.tex)
+\begin{tikzpicture}[vmm]
+% ---- boxes ----
+\draw[rounded corners=3pt, fill=violet!4] (0,0) rectangle (5.8,-5.3);
+\node[ttl, anchor=north west] at (0.1,-0.08) {GPU};
+\draw[rounded corners=3pt, fill=blue!3] (6.4,0) rectangle (13.4,-5.3);
+\node[ttl, anchor=north west] at (6.5,-0.08) {Host};
+\draw[dashed, black!50] (6.4,-1.65) -- (13.4,-1.65);
+\node[note, anchor=south west] at (6.45,-1.65) {user space};
+\node[note, anchor=north west] at (6.45,-1.65) {kernel space};
+\draw[dashed, black!50] (6.4,-3.75) -- (13.4,-3.75);
+\node[note, anchor=north east] at (13.35,-3.75) {host DRAM};
+
+% ---- host ----
+\node[app, minimum width=1.7cm, minimum height=0.55cm] (app) at (7.55,-0.95) {application};
+\node[call, text width=2.9cm] (cu) at (11.6,-0.95) {libcuda\\\textsf{reserve and map: bookkeeping only}};
+\draw[ctl] (app) -- node[lbl, anchor=south, align=center] {CUDA calls} (cu);
+\node[eff, text width=2.7cm] (uvm) at (8.15,-2.55) {\texttt{nvidia-uvm.ko}\\writes page-table entries; cancels bad accesses};
+\node[eff, text width=2.35cm] (rm) at (11.75,-2.45) {\texttt{nvidia.ko}\\allocates the chunks};
+\draw[ctl] (cu.south -| rm.north) -- node[lbl, right, pos=0.2] {\textbf{1} create} (rm.north);
+\draw[ctl] ([xshift=0.3cm]cu.south west) -- node[lbl, right, pos=0.6] {\textbf{2} set access} (uvm.north east);
+\node[memh, minimum width=2.2cm] (hc) at (11.6,-4.45) {chunk B (pinned)};
+\draw[pts] (rm.south -| hc.north) -- (hc.north);
+
+% ---- gpu ----
+\node[hw, minimum width=1.3cm, minimum height=0.6cm] (sm) at (0.95,-0.95) {SMs};
+\node[hw, minimum width=1.3cm, minimum height=0.6cm] (mmu) at (2.85,-0.95) {GMMU};
+\node[hw, draw=black!35, fill=black!5, text=black!45, dashed, text width=1.05cm] (ce) at (4.85,-0.95) {copy engines (unused)};
+\draw[ctl] (sm) -- node[lbl, anchor=south, align=center] {load} (mmu);
+\node[lbl, anchor=east] at (2.0,-2.45) {page table};
+\foreach \i/\t/\c in {0/V/cyan!35, 1/V/cyan!35, 2/S/black!20, 3/--/white, 4/--/white}
+  \node[pte, fill=\c] (e\i) at ({2.2+0.36*\i},-2.45) {\t};
+\draw[pts] (mmu.south -| e2.north) -- node[lbl, right] {walk} (e2.north);
+\draw[ctl] (uvm.west) -- node[lbl, above, pos=0.3] {\textbf{2} write entries} (e4.east);
+\node[draw=red!70!black, thick, rounded corners=1.5pt, inner sep=2pt, font=\sffamily\fontsize{6.3}{7.4}\selectfont] (fb) at (4.75,-3.2) {fault buffer};
+\node[memv, minimum width=2.0cm] (dc) at (1.25,-4.45) {chunk A};
+\node[lbl, anchor=north west] at (0.1,-4.7) {device memory};
+
+% ---- access paths ----
+\draw[dat] (e0.south) -- node[lbl, left, pos=0.45, text=orange!85!black] {\textbf{3} VRAM read} (e0.south |- dc.north);
+\draw[dat] (e2.south) |- node[lbl, above, pos=0.62, text=orange!85!black] {\textbf{4} read in place over PCIe (zero-copy)} (hc.west);
+\draw[unsafe, -{Stealth[length=3pt]}] (e4.south) |- node[lbl, below, pos=0.75, text=red!70!black] {\textbf{5} no entry} (fb.west);
+\draw[unsafe, -{Stealth[length=3pt]}] (fb.east) -| node[lbl, right, pos=0.75, text=red!70!black] {interrupt} (uvm.south);
+\draw[unsafe, -{Stealth[length=3pt]}] ([xshift=-0.35cm]uvm.north) -- node[lbl, right, pos=0.7, text=red!70!black] {error} ([xshift=-0.35cm]uvm.north |- app.south);
+\end{tikzpicture}

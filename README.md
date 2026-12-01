@@ -88,6 +88,7 @@ make test N=1                          # also: make run N=1, make fuzz
 
 # experiments
 cd experiments/vmm-latency && ./run.sh
+cd experiments/vmm-strace && ./run.sh
 cd experiments/ctx-overhead && ./run.sh
 
 # report (from report/)

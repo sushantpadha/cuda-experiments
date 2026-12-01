@@ -1,0 +1,252 @@
+iter 0                       -
+A dev 2MiB                   -
+A dev reserve                -
+A dev create                 nvidiactl:0x2b
+A dev map                    -
+A dev set access             uvm:CREATE_EXTERNAL_RANGE uvm:MAP_EXTERNAL_ALLOCATION
+A dev memset                 -
+A dev unmap                  uvm:FREE
+A dev release                nvidiactl:0x29
+A dev addr free              -
+A host 2MiB                  -
+A host reserve               -
+A host create                nvidiactl:0x2b
+A host map                   -
+A host set access            nvidiactl:0x34 uvm:CREATE_EXTERNAL_RANGE uvm:MAP_EXTERNAL_ALLOCATION
+A host memset                -
+A host unmap                 uvm:FREE nvidiactl:0x29
+A host release               nvidiactl:0x29
+A host addr free             -
+A dev 64MiB                  -
+A dev reserve                -
+A dev create                 nvidiactl:0x2b
+A dev map                    -
+A dev set access             uvm:CREATE_EXTERNAL_RANGE uvm:MAP_EXTERNAL_ALLOCATION
+A dev memset                 -
+A dev unmap                  uvm:FREE
+A dev release                nvidiactl:0x29
+A dev addr free              -
+A host 64MiB                 -
+A host reserve               -
+A host create                nvidiactl:0x2b
+A host map                   -
+A host set access            nvidiactl:0x34 uvm:CREATE_EXTERNAL_RANGE uvm:MAP_EXTERNAL_ALLOCATION
+A host memset                -
+A host unmap                 uvm:FREE nvidiactl:0x29
+A host release               nvidiactl:0x29
+A host addr free             -
+A dev 1024MiB                -
+A dev reserve                -
+A dev create                 nvidiactl:0x2b
+A dev map                    -
+A dev set access             uvm:CREATE_EXTERNAL_RANGE uvm:MAP_EXTERNAL_ALLOCATION
+A dev memset                 -
+A dev unmap                  uvm:FREE
+A dev release                nvidiactl:0x29
+A dev addr free              -
+A host 1024MiB               -
+A host reserve               -
+A host create                nvidiactl:0x2b
+A host map                   -
+A host set access            nvidiactl:0x34 uvm:CREATE_EXTERNAL_RANGE uvm:MAP_EXTERNAL_ALLOCATION
+A host memset                -
+A host unmap                 uvm:FREE nvidiactl:0x29
+A host release               nvidiactl:0x29
+A host addr free             -
+B reserve                    -
+B create x4                  nvidiactl:0x2b nvidiactl:0x2b nvidiactl:0x2b nvidiactl:0x2b
+B map x4                     -
+B set access whole range     uvm:CREATE_EXTERNAL_RANGE uvm:MAP_EXTERNAL_ALLOCATION uvm:CREATE_EXTERNAL_RANGE uvm:MAP_EXTERNAL_ALLOCATION uvm:CREATE_EXTERNAL_RANGE uvm:MAP_EXTERNAL_ALLOCATION uvm:CREATE_EXTERNAL_RANGE uvm:MAP_EXTERNAL_ALLOCATION
+B set access again RO        uvm:FREE uvm:CREATE_EXTERNAL_RANGE uvm:MAP_EXTERNAL_ALLOCATION uvm:FREE uvm:CREATE_EXTERNAL_RANGE uvm:MAP_EXTERNAL_ALLOCATION uvm:FREE uvm:CREATE_EXTERNAL_RANGE uvm:MAP_EXTERNAL_ALLOCATION uvm:FREE uvm:CREATE_EXTERNAL_RANGE uvm:MAP_EXTERNAL_ALLOCATION
+B set access again RW        uvm:FREE uvm:CREATE_EXTERNAL_RANGE uvm:MAP_EXTERNAL_ALLOCATION uvm:FREE uvm:CREATE_EXTERNAL_RANGE uvm:MAP_EXTERNAL_ALLOCATION uvm:FREE uvm:CREATE_EXTERNAL_RANGE uvm:MAP_EXTERNAL_ALLOCATION uvm:FREE uvm:CREATE_EXTERNAL_RANGE uvm:MAP_EXTERNAL_ALLOCATION
+B memset                     -
+B unmap one                  uvm:FREE
+B unmap rest                 uvm:FREE uvm:FREE uvm:FREE
+B release x4                 nvidiactl:0x29 nvidiactl:0x29 nvidiactl:0x29 nvidiactl:0x29
+B addr free                  -
+C reserve x2                 nvidiactl:0x2b uvm:CREATE_EXTERNAL_RANGE uvm:MAP_EXTERNAL_ALLOCATION
+C create host                nvidiactl:0x2b
+C map host at tmp            -
+C set access tmp             nvidiactl:0x34 uvm:CREATE_EXTERNAL_RANGE uvm:MAP_EXTERNAL_ALLOCATION
+C copy                       -
+C unmap both                 uvm:FREE uvm:FREE nvidiactl:0x29
+C release device             nvidiactl:0x29
+C map host at va             -
+C set access va              nvidiactl:0x34 uvm:CREATE_EXTERNAL_RANGE uvm:MAP_EXTERNAL_ALLOCATION
+C memset                     -
+C teardown                   uvm:FREE nvidiactl:0x29 nvidiactl:0x29 nvidiactl:0x2b
+D map                        -
+D unmap before access        -
+D map again                  -
+D set access                 uvm:CREATE_EXTERNAL_RANGE uvm:MAP_EXTERNAL_ALLOCATION
+D teardown                   uvm:FREE nvidiactl:0x29
+iter 1                       -
+A dev 2MiB                   -
+A dev reserve                -
+A dev create                 nvidiactl:0x2b
+A dev map                    -
+A dev set access             uvm:CREATE_EXTERNAL_RANGE uvm:MAP_EXTERNAL_ALLOCATION
+A dev memset                 -
+A dev unmap                  uvm:FREE
+A dev release                nvidiactl:0x29
+A dev addr free              -
+A host 2MiB                  -
+A host reserve               -
+A host create                nvidiactl:0x2b
+A host map                   -
+A host set access            nvidiactl:0x34 uvm:CREATE_EXTERNAL_RANGE uvm:MAP_EXTERNAL_ALLOCATION
+A host memset                -
+A host unmap                 uvm:FREE nvidiactl:0x29
+A host release               nvidiactl:0x29
+A host addr free             -
+A dev 64MiB                  -
+A dev reserve                -
+A dev create                 nvidiactl:0x2b
+A dev map                    -
+A dev set access             uvm:CREATE_EXTERNAL_RANGE uvm:MAP_EXTERNAL_ALLOCATION
+A dev memset                 -
+A dev unmap                  uvm:FREE
+A dev release                nvidiactl:0x29
+A dev addr free              -
+A host 64MiB                 -
+A host reserve               -
+A host create                nvidiactl:0x2b
+A host map                   -
+A host set access            nvidiactl:0x34 uvm:CREATE_EXTERNAL_RANGE uvm:MAP_EXTERNAL_ALLOCATION
+A host memset                -
+A host unmap                 uvm:FREE nvidiactl:0x29
+A host release               nvidiactl:0x29
+A host addr free             -
+A dev 1024MiB                -
+A dev reserve                -
+A dev create                 nvidiactl:0x2b
+A dev map                    -
+A dev set access             uvm:CREATE_EXTERNAL_RANGE uvm:MAP_EXTERNAL_ALLOCATION
+A dev memset                 -
+A dev unmap                  uvm:FREE
+A dev release                nvidiactl:0x29
+A dev addr free              -
+A host 1024MiB               -
+A host reserve               -
+A host create                nvidiactl:0x2b
+A host map                   -
+A host set access            nvidiactl:0x34 uvm:CREATE_EXTERNAL_RANGE uvm:MAP_EXTERNAL_ALLOCATION
+A host memset                -
+A host unmap                 uvm:FREE nvidiactl:0x29
+A host release               nvidiactl:0x29
+A host addr free             -
+B reserve                    -
+B create x4                  nvidiactl:0x2b nvidiactl:0x2b nvidiactl:0x2b nvidiactl:0x2b
+B map x4                     -
+B set access whole range     uvm:CREATE_EXTERNAL_RANGE uvm:MAP_EXTERNAL_ALLOCATION uvm:CREATE_EXTERNAL_RANGE uvm:MAP_EXTERNAL_ALLOCATION uvm:CREATE_EXTERNAL_RANGE uvm:MAP_EXTERNAL_ALLOCATION uvm:CREATE_EXTERNAL_RANGE uvm:MAP_EXTERNAL_ALLOCATION
+B set access again RO        uvm:FREE uvm:CREATE_EXTERNAL_RANGE uvm:MAP_EXTERNAL_ALLOCATION uvm:FREE uvm:CREATE_EXTERNAL_RANGE uvm:MAP_EXTERNAL_ALLOCATION uvm:FREE uvm:CREATE_EXTERNAL_RANGE uvm:MAP_EXTERNAL_ALLOCATION uvm:FREE uvm:CREATE_EXTERNAL_RANGE uvm:MAP_EXTERNAL_ALLOCATION
+B set access again RW        uvm:FREE uvm:CREATE_EXTERNAL_RANGE uvm:MAP_EXTERNAL_ALLOCATION uvm:FREE uvm:CREATE_EXTERNAL_RANGE uvm:MAP_EXTERNAL_ALLOCATION uvm:FREE uvm:CREATE_EXTERNAL_RANGE uvm:MAP_EXTERNAL_ALLOCATION uvm:FREE uvm:CREATE_EXTERNAL_RANGE uvm:MAP_EXTERNAL_ALLOCATION
+B memset                     -
+B unmap one                  uvm:FREE
+B unmap rest                 uvm:FREE uvm:FREE uvm:FREE
+B release x4                 nvidiactl:0x29 nvidiactl:0x29 nvidiactl:0x29 nvidiactl:0x29
+B addr free                  -
+C reserve x2                 nvidiactl:0x2b uvm:CREATE_EXTERNAL_RANGE uvm:MAP_EXTERNAL_ALLOCATION
+C create host                nvidiactl:0x2b
+C map host at tmp            -
+C set access tmp             nvidiactl:0x34 uvm:CREATE_EXTERNAL_RANGE uvm:MAP_EXTERNAL_ALLOCATION
+C copy                       -
+C unmap both                 uvm:FREE uvm:FREE nvidiactl:0x29
+C release device             nvidiactl:0x29
+C map host at va             -
+C set access va              nvidiactl:0x34 uvm:CREATE_EXTERNAL_RANGE uvm:MAP_EXTERNAL_ALLOCATION
+C memset                     -
+C teardown                   uvm:FREE nvidiactl:0x29 nvidiactl:0x29 nvidiactl:0x2b
+D map                        -
+D unmap before access        -
+D map again                  -
+D set access                 uvm:CREATE_EXTERNAL_RANGE uvm:MAP_EXTERNAL_ALLOCATION
+D teardown                   uvm:FREE nvidiactl:0x29
+iter 2                       -
+A dev 2MiB                   -
+A dev reserve                -
+A dev create                 nvidiactl:0x2b
+A dev map                    -
+A dev set access             uvm:CREATE_EXTERNAL_RANGE uvm:MAP_EXTERNAL_ALLOCATION
+A dev memset                 -
+A dev unmap                  uvm:FREE
+A dev release                nvidiactl:0x29
+A dev addr free              -
+A host 2MiB                  -
+A host reserve               -
+A host create                nvidiactl:0x2b
+A host map                   -
+A host set access            nvidiactl:0x34 uvm:CREATE_EXTERNAL_RANGE uvm:MAP_EXTERNAL_ALLOCATION
+A host memset                -
+A host unmap                 uvm:FREE nvidiactl:0x29
+A host release               nvidiactl:0x29
+A host addr free             -
+A dev 64MiB                  -
+A dev reserve                -
+A dev create                 nvidiactl:0x2b
+A dev map                    -
+A dev set access             uvm:CREATE_EXTERNAL_RANGE uvm:MAP_EXTERNAL_ALLOCATION
+A dev memset                 -
+A dev unmap                  uvm:FREE
+A dev release                nvidiactl:0x29
+A dev addr free              -
+A host 64MiB                 -
+A host reserve               -
+A host create                nvidiactl:0x2b
+A host map                   -
+A host set access            nvidiactl:0x34 uvm:CREATE_EXTERNAL_RANGE uvm:MAP_EXTERNAL_ALLOCATION
+A host memset                -
+A host unmap                 uvm:FREE nvidiactl:0x29
+A host release               nvidiactl:0x29
+A host addr free             -
+A dev 1024MiB                -
+A dev reserve                -
+A dev create                 nvidiactl:0x2b
+A dev map                    -
+A dev set access             uvm:CREATE_EXTERNAL_RANGE uvm:MAP_EXTERNAL_ALLOCATION
+A dev memset                 -
+A dev unmap                  uvm:FREE
+A dev release                nvidiactl:0x29
+A dev addr free              -
+A host 1024MiB               -
+A host reserve               -
+A host create                nvidiactl:0x2b
+A host map                   -
+A host set access            nvidiactl:0x34 uvm:CREATE_EXTERNAL_RANGE uvm:MAP_EXTERNAL_ALLOCATION
+A host memset                -
+A host unmap                 uvm:FREE nvidiactl:0x29
+A host release               nvidiactl:0x29
+A host addr free             -
+B reserve                    -
+B create x4                  nvidiactl:0x2b nvidiactl:0x2b nvidiactl:0x2b nvidiactl:0x2b
+B map x4                     -
+B set access whole range     uvm:CREATE_EXTERNAL_RANGE uvm:MAP_EXTERNAL_ALLOCATION uvm:CREATE_EXTERNAL_RANGE uvm:MAP_EXTERNAL_ALLOCATION uvm:CREATE_EXTERNAL_RANGE uvm:MAP_EXTERNAL_ALLOCATION uvm:CREATE_EXTERNAL_RANGE uvm:MAP_EXTERNAL_ALLOCATION
+B set access again RO        uvm:FREE uvm:CREATE_EXTERNAL_RANGE uvm:MAP_EXTERNAL_ALLOCATION uvm:FREE uvm:CREATE_EXTERNAL_RANGE uvm:MAP_EXTERNAL_ALLOCATION uvm:FREE uvm:CREATE_EXTERNAL_RANGE uvm:MAP_EXTERNAL_ALLOCATION uvm:FREE uvm:CREATE_EXTERNAL_RANGE uvm:MAP_EXTERNAL_ALLOCATION
+B set access again RW        uvm:FREE uvm:CREATE_EXTERNAL_RANGE uvm:MAP_EXTERNAL_ALLOCATION uvm:FREE uvm:CREATE_EXTERNAL_RANGE uvm:MAP_EXTERNAL_ALLOCATION uvm:FREE uvm:CREATE_EXTERNAL_RANGE uvm:MAP_EXTERNAL_ALLOCATION uvm:FREE uvm:CREATE_EXTERNAL_RANGE uvm:MAP_EXTERNAL_ALLOCATION
+B memset                     -
+B unmap one                  uvm:FREE
+B unmap rest                 uvm:FREE uvm:FREE uvm:FREE
+B release x4                 nvidiactl:0x29 nvidiactl:0x29 nvidiactl:0x29 nvidiactl:0x29
+B addr free                  -
+C reserve x2                 nvidiactl:0x2b uvm:CREATE_EXTERNAL_RANGE uvm:MAP_EXTERNAL_ALLOCATION
+C create host                nvidiactl:0x2b
+C map host at tmp            -
+C set access tmp             nvidiactl:0x34 uvm:CREATE_EXTERNAL_RANGE uvm:MAP_EXTERNAL_ALLOCATION
+C copy                       -
+C unmap both                 uvm:FREE uvm:FREE nvidiactl:0x29
+C release device             nvidiactl:0x29
+C map host at va             -
+C set access va              nvidiactl:0x34 uvm:CREATE_EXTERNAL_RANGE uvm:MAP_EXTERNAL_ALLOCATION
+C memset                     -
+C teardown                   uvm:FREE nvidiactl:0x29 nvidiactl:0x29 nvidiactl:0x2b
+D map                        -
+D unmap before access        -
+D map again                  -
+D set access                 uvm:CREATE_EXTERNAL_RANGE uvm:MAP_EXTERNAL_ALLOCATION
+D teardown                   uvm:FREE nvidiactl:0x29
+done                         -
+patterns-2.txt: same
+patterns-3.txt: same
+patterns-4.txt: same
+patterns-5.txt: same
+labels that differ across iterations: none

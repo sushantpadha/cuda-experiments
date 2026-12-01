@@ -1,0 +1,965 @@
+452398 write(8</proc/452398/task/452399/comm>, "cuda00001400006", 15) = 15
+452398 write(3<anon_inode:[eventfd]>, "\1\0\0\0\0\0\0\0", 8) = 8
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0xd6, 0x8), 0x7ffdcee8b450) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0xc8, 0x900), 0x789b2c027aa0) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee8b5a0) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee8a4b0) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x29, 0x10), 0x7ffdcee8b590) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0xd6, 0x8), 0x7ffdcee8ba10) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0xc8, 0x900), 0x789b2c027aa0) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee8bb60) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee8aa30) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee8aa30) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee8bb60) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee8aa40) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x1, 0x3000), 0x7ffdcee8bc50) = 0
+452398 ioctl(10</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x4b, 0), 0x7ffdcee8bc50) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x27, 0), 0x7ffdcee8bc50) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee88c40) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee884f0) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee88c00) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee88dc0) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee881b0) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee88db0) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x29, 0x10), 0x7ffdcee89e50) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee88c40) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee88c40) = 0
+452398 ioctl(12</dev/nvidia0>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0xc9, 0x4), 0x7ffdcee89dc0) = 0
+452398 ioctl(12</dev/nvidia0>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0xd7, 0x230), 0x7ffdcee89b40) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee88c60) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee89e90) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee88dc0) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee88a90) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee88dc0) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee88d40) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee88c40) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee88c40) = 0
+452398 ioctl(13</dev/nvidia0>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0xc9, 0x4), 0x7ffdcee89dc0) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee89ed0) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee89ee0) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee889c0) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee88970) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee88cc0) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee88330) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee87b20) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee87f20) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee889b0) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee88bb0) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee88890) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee88890) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee88890) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee88890) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee88890) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee885f0) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee887b0) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee88a50) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee88bb0) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee88bb0) = 0
+452398 ioctl(14</dev/nvidia0>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0xc9, 0x4), 0x7ffdcee89c70) = 0
+452398 ioctl(14</dev/nvidia0>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0xce, 0x10), 0x7ffdcee89c60) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee888c0) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee88ab0) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee88ab0) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee88ab0) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee88ab0) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee88aa0) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee88a20) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee852d0) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee86f90) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee88be0) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee887e0) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee89c50) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee88a20) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x4e, 0x38), 0x7ffdcee89be0) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee89ce0) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee88a70) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x4e, 0x38), 0x7ffdcee89c30) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee88b80) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee89c90) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee89c90) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee88bb0) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee88b10) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee88b10) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee88c10) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee88ad0) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee88dc0) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee89f10) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee89f10) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee88ee0) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee88ee0) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee897f0) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee863c0) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x25, 0), 0x7ffdcee8b7d0) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x46, 0), 0x7ffdcee8b840) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x17, 0), 0x7ffdcee8bc90) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee8b9f0) = 0
+452398 write(3<anon_inode:[eventfd]>, "\1\0\0\0\0\0\0\0", 8) = 8
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee8a2d0) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee8a2d0) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee8a310) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x19, 0), 0x7ffdcee8b3f0) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee8a8d0) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x49, 0), 0x7ffdcee8a580) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x21, 0), 0x7ffdcee88170) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee8a760) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x49, 0), 0x7ffdcee8a410) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x21, 0), 0x7ffdcee88000) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee8a760) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x49, 0), 0x7ffdcee8a410) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x21, 0), 0x7ffdcee88000) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee8a960) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x49, 0), 0x7ffdcee8a610) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x21, 0), 0x7ffdcee88200) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee8b050) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee8b040) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee8a100) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee89010) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x4e, 0x38), 0x7ffdcee8a1d0) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x5e, 0x28), 0x7ffdcee8a1a0) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x49, 0), 0x7ffdcee89db0) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x21, 0), 0x7ffdcee879a0) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee89f20) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee88e30) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x4e, 0x38), 0x7ffdcee89ff0) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x49, 0), 0x7ffdcee89bd0) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x21, 0), 0x7ffdcee877c0) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee8a290) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee891a0) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x4e, 0x38), 0x7ffdcee8a360) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee8aa50) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee89ad0) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee8ab70) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee89a90) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee8ab70) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee89a90) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee89ae0) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee89ae0) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee8a4e0) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee893f0) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x4e, 0x38), 0x7ffdcee8a5b0) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x49, 0), 0x7ffdcee8a190) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x21, 0), 0x7ffdcee87d80) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee8a290) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee891a0) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x4e, 0x38), 0x7ffdcee8a360) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee8aa50) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee89ad0) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee8ab70) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee89a90) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee8ab70) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee89a90) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee89ae0) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee89ae0) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee8a290) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee891a0) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x4e, 0x38), 0x7ffdcee8a360) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee8aa50) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee89ad0) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee8ab70) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee89a90) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee8ab70) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee89a90) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee89ae0) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee89ae0) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee8a290) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee891a0) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x4e, 0x38), 0x7ffdcee8a360) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee8aa50) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee89ad0) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee8ab70) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee89a90) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee8ab70) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee89a90) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee89ae0) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee89ae0) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee8a290) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee891a0) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x4e, 0x38), 0x7ffdcee8a360) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee8aa50) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee89ad0) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee8ab70) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee89a90) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee8ab70) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee89a90) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee89ae0) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee89ae0) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee8a290) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee891a0) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x4e, 0x38), 0x7ffdcee8a360) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee8aa50) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee89ad0) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee8ab70) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee89a90) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee8ab70) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee89a90) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee89ae0) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee89ae0) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee8a290) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee891a0) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x4e, 0x38), 0x7ffdcee8a360) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee8aa50) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee89ad0) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee8ab70) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee89a90) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee8ab70) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee89a90) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee89ae0) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee89ae0) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee8a290) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee891a0) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x4e, 0x38), 0x7ffdcee8a360) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee8aa50) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee89ad0) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee8ab70) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee89a90) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee8ab70) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee89a90) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee89ae0) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee89ae0) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x1b, 0), 0x7ffdcee8b210) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x1b, 0), 0x7ffdcee8b210) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x1b, 0), 0x7ffdcee8b210) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x1b, 0), 0x7ffdcee8b210) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x1b, 0), 0x7ffdcee8b210) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x1b, 0), 0x7ffdcee8b210) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x1b, 0), 0x7ffdcee8b210) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x1b, 0), 0x7ffdcee8b210) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee8a120) = 0
+452398 ioctl(17</dev/nvidia0>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0xc9, 0x4), 0x7ffdcee8b120) = 0
+452398 ioctl(17</dev/nvidia0>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0xce, 0x10), 0x7ffdcee8b110) = 0
+452398 ioctl(17</dev/nvidia0>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee8b100) = 0
+452398 write(16<anon_inode:[eventfd]>, "\1\0\0\0\0\0\0\0", 8) = 8
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee8b050) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee8a290) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee891a0) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x4e, 0x38), 0x7ffdcee8a360) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee8aa50) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee89ad0) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee8ab70) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee89a90) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee89ae0) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee8a290) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee891a0) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x4e, 0x38), 0x7ffdcee8a360) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee8aa50) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee89ad0) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee8ab70) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee89a90) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee89ae0) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee8a290) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee891a0) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x4e, 0x38), 0x7ffdcee8a360) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee8aa50) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee89ad0) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee8ab70) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee89a90) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee89ae0) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee8a290) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee891a0) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x4e, 0x38), 0x7ffdcee8a360) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee8aa50) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee89ad0) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee8ab70) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee89a90) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee89ae0) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x1b, 0), 0x7ffdcee8b210) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x1b, 0), 0x7ffdcee8b210) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x1b, 0), 0x7ffdcee8b210) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x1b, 0), 0x7ffdcee8b210) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee8a120) = 0
+452398 ioctl(19</dev/nvidia0>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0xc9, 0x4), 0x7ffdcee8b120) = 0
+452398 ioctl(19</dev/nvidia0>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0xce, 0x10), 0x7ffdcee8b110) = 0
+452398 ioctl(19</dev/nvidia0>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee8b100) = 0
+452398 write(16<anon_inode:[eventfd]>, "\1\0\0\0\0\0\0\0", 8) = 8
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee8b050) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee8a290) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee891a0) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x4e, 0x38), 0x7ffdcee8a360) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee8aa50) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee89ad0) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee8ab70) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee89a90) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee89ae0) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee8a290) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee891a0) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x4e, 0x38), 0x7ffdcee8a360) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee8aa50) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee89ad0) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee8ab70) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee89a90) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee89ae0) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee8a290) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee891a0) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x4e, 0x38), 0x7ffdcee8a360) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee8aa50) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee89ad0) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee8ab70) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee89a90) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee89ae0) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee8a290) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee891a0) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x4e, 0x38), 0x7ffdcee8a360) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee8aa50) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee89ad0) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee8ab70) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee89a90) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee89ae0) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x1b, 0), 0x7ffdcee8b210) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x1b, 0), 0x7ffdcee8b210) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x1b, 0), 0x7ffdcee8b210) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x1b, 0), 0x7ffdcee8b210) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee8a120) = 0
+452398 ioctl(21</dev/nvidia0>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0xc9, 0x4), 0x7ffdcee8b120) = 0
+452398 ioctl(21</dev/nvidia0>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0xce, 0x10), 0x7ffdcee8b110) = 0
+452398 ioctl(21</dev/nvidia0>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee8b100) = 0
+452398 write(16<anon_inode:[eventfd]>, "\1\0\0\0\0\0\0\0", 8) = 8
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee8a5e0) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee894f0) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x4e, 0x38), 0x7ffdcee8a6b0) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x49, 0), 0x7ffdcee8a290) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x21, 0), 0x7ffdcee87e80) = 0
+452398 write(16<anon_inode:[eventfd]>, "\1\0\0\0\0\0\0\0", 8) = 8
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee8a7e0) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x49, 0), 0x7ffdcee8a490) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x21, 0), 0x7ffdcee88080) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x44, 0), 0x7ffdcee88280) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x48, 0), 0x7ffdcee88190) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x17, 0), 0x7ffdcee8b360) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x17, 0), 0x7ffdcee8b360) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x17, 0), 0x7ffdcee8b360) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x17, 0), 0x7ffdcee8b360) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x17, 0), 0x7ffdcee8b360) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x17, 0), 0x7ffdcee8b360) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x17, 0), 0x7ffdcee8b360) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee8a600) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee89510) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x4e, 0x38), 0x7ffdcee8a6d0) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x49, 0), 0x7ffdcee8a2b0) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x21, 0), 0x7ffdcee87ea0) = 0
+452398 ioctl(12</dev/nvidia0>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x27, 0x38), 0x7ffdcee8a5f0) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x49, 0), 0x7ffdcee8a2b0) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x21, 0), 0x7ffdcee87ea0) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee8a900) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x49, 0), 0x7ffdcee8a5b0) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x21, 0), 0x7ffdcee881a0) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee8a900) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x49, 0), 0x7ffdcee8a5b0) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x21, 0), 0x7ffdcee881a0) = 0
+452398 ioctl(12</dev/nvidia0>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x27, 0x38), 0x7ffdcee8a650) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x49, 0), 0x7ffdcee8a310) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x21, 0), 0x7ffdcee87f00) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee8a660) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x49, 0), 0x7ffdcee8a310) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x21, 0), 0x7ffdcee87f00) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x41, 0), 0x7ffdcee8a7a0) = 0
+452398 ioctl(12</dev/nvidia0>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x27, 0x38), 0x7ffdcee8aaf0) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x49, 0), 0x7ffdcee8a7b0) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x21, 0), 0x7ffdcee883a0) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee89fc0) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x49, 0), 0x7ffdcee89c70) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x21, 0), 0x7ffdcee87860) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee8a8b0) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee897c0) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x4e, 0x38), 0x7ffdcee8a980) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x49, 0), 0x7ffdcee8a560) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x21, 0), 0x7ffdcee88150) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee89790) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x49, 0), 0x7ffdcee89440) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x21, 0), 0x7ffdcee87030) = 0
+452398 ioctl(12</dev/nvidia0>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x27, 0x38), 0x7ffdcee8a890) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x49, 0), 0x7ffdcee8a550) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x21, 0), 0x7ffdcee88140) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee8b3e0) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee8a730) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee89640) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x4e, 0x38), 0x7ffdcee8a800) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x49, 0), 0x7ffdcee8a3e0) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x21, 0), 0x7ffdcee87fd0) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee8a870) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x49, 0), 0x7ffdcee8a520) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x21, 0), 0x7ffdcee88110) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee8a870) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x49, 0), 0x7ffdcee8a520) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x21, 0), 0x7ffdcee88110) = 0
+452398 ioctl(24</dev/nvidia0>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0xc9, 0x4), 0x7ffdcee8b290) = 0
+452398 ioctl(24</dev/nvidia0>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0xce, 0x10), 0x7ffdcee8b280) = 0
+452398 ioctl(24</dev/nvidia0>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee8b270) = 0
+452398 write(16<anon_inode:[eventfd]>, "\1\0\0\0\0\0\0\0", 8) = 8
+452398 ioctl(26</dev/nvidia0>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0xc9, 0x4), 0x7ffdcee8b290) = 0
+452398 ioctl(26</dev/nvidia0>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0xce, 0x10), 0x7ffdcee8b280) = 0
+452398 ioctl(26</dev/nvidia0>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee8b270) = 0
+452398 write(16<anon_inode:[eventfd]>, "\1\0\0\0\0\0\0\0", 8) = 8
+452398 ioctl(28</dev/nvidia0>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0xc9, 0x4), 0x7ffdcee8b290) = 0
+452398 ioctl(28</dev/nvidia0>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0xce, 0x10), 0x7ffdcee8b280) = 0
+452398 ioctl(28</dev/nvidia0>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee8b270) = 0
+452398 write(16<anon_inode:[eventfd]>, "\1\0\0\0\0\0\0\0", 8) = 8
+452398 ioctl(30</dev/nvidia0>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0xc9, 0x4), 0x7ffdcee8b290) = 0
+452398 ioctl(30</dev/nvidia0>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0xce, 0x10), 0x7ffdcee8b280) = 0
+452398 ioctl(30</dev/nvidia0>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee8b270) = 0
+452398 write(16<anon_inode:[eventfd]>, "\1\0\0\0\0\0\0\0", 8) = 8
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee8a1d0) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee8a280) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee8a320) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee8a850) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x49, 0), 0x7ffdcee8a500) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x21, 0), 0x7ffdcee880f0) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2a, 0x20), 0x7ffdcee8a320) = 0
+452398 write(32</proc/452398/task/452404/comm>, "cuda-EvtHandlr", 14) = 14
+452398 write(16<anon_inode:[eventfd]>, "\1\0\0\0\0\0\0\0", 8) = 8
+452398 write(2</dev/null>, "== iter 0\n", 10) = 10
+452398 write(2</dev/null>, "== A dev 2MiB\n", 14) = 14
+452398 write(2</dev/null>, "== A dev reserve\n", 17) = 17
+452398 write(2</dev/null>, "== A dev create\n", 16) = 16
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee8b780) = 0
+452398 write(2</dev/null>, "== A dev map\n", 13) = 13
+452398 write(2</dev/null>, "== A dev set access\n", 20) = 20
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x49, 0), 0x7ffdcee8aec0) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x21, 0), 0x7ffdcee88ab0) = 0
+452398 write(2</dev/null>, "== A dev memset\n", 16) = 16
+452398 write(2</dev/null>, "== A dev unmap\n", 15) = 15
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x22, 0), 0x7ffdcee8b840) = 0
+452398 write(2</dev/null>, "== A dev release\n", 17) = 17
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x29, 0x10), 0x7ffdcee8bb30) = 0
+452398 write(2</dev/null>, "== A dev addr free\n", 19) = 19
+452398 write(2</dev/null>, "== A host 2MiB\n", 15) = 15
+452398 write(2</dev/null>, "== A host reserve\n", 18) = 18
+452398 write(2</dev/null>, "== A host create\n", 17) = 17
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee8b780) = 0
+452398 write(2</dev/null>, "== A host map\n", 14) = 14
+452398 write(2</dev/null>, "== A host set access\n", 21) = 21
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x34, 0x1c), 0x7ffdcee8b250) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x49, 0), 0x7ffdcee8aec0) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x21, 0), 0x7ffdcee88ab0) = 0
+452398 write(2</dev/null>, "== A host memset\n", 17) = 17
+452398 write(2</dev/null>, "== A host unmap\n", 16) = 16
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x22, 0), 0x7ffdcee8b840) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x29, 0x10), 0x7ffdcee8b930) = 0
+452398 write(2</dev/null>, "== A host release\n", 18) = 18
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x29, 0x10), 0x7ffdcee8bb30) = 0
+452398 write(2</dev/null>, "== A host addr free\n", 20) = 20
+452398 write(2</dev/null>, "== A dev 64MiB\n", 15) = 15
+452398 write(2</dev/null>, "== A dev reserve\n", 17) = 17
+452398 write(2</dev/null>, "== A dev create\n", 16) = 16
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee8b780) = 0
+452398 write(2</dev/null>, "== A dev map\n", 13) = 13
+452398 write(2</dev/null>, "== A dev set access\n", 20) = 20
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x49, 0), 0x7ffdcee8aec0) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x21, 0), 0x7ffdcee88ab0) = 0
+452398 write(2</dev/null>, "== A dev memset\n", 16) = 16
+452398 write(2</dev/null>, "== A dev unmap\n", 15) = 15
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x22, 0), 0x7ffdcee8b840) = 0
+452398 write(2</dev/null>, "== A dev release\n", 17) = 17
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x29, 0x10), 0x7ffdcee8bb30) = 0
+452398 write(2</dev/null>, "== A dev addr free\n", 19) = 19
+452398 write(2</dev/null>, "== A host 64MiB\n", 16) = 16
+452398 write(2</dev/null>, "== A host reserve\n", 18) = 18
+452398 write(2</dev/null>, "== A host create\n", 17) = 17
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee8b780) = 0
+452398 write(2</dev/null>, "== A host map\n", 14) = 14
+452398 write(2</dev/null>, "== A host set access\n", 21) = 21
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x34, 0x1c), 0x7ffdcee8b250) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x49, 0), 0x7ffdcee8aec0) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x21, 0), 0x7ffdcee88ab0) = 0
+452398 write(2</dev/null>, "== A host memset\n", 17) = 17
+452398 write(2</dev/null>, "== A host unmap\n", 16) = 16
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x22, 0), 0x7ffdcee8b840) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x29, 0x10), 0x7ffdcee8b930) = 0
+452398 write(2</dev/null>, "== A host release\n", 18) = 18
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x29, 0x10), 0x7ffdcee8bb30) = 0
+452398 write(2</dev/null>, "== A host addr free\n", 20) = 20
+452398 write(2</dev/null>, "== A dev 1024MiB\n", 17) = 17
+452398 write(2</dev/null>, "== A dev reserve\n", 17) = 17
+452398 write(2</dev/null>, "== A dev create\n", 16) = 16
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee8b780) = 0
+452398 write(2</dev/null>, "== A dev map\n", 13) = 13
+452398 write(2</dev/null>, "== A dev set access\n", 20) = 20
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x49, 0), 0x7ffdcee8aec0) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x21, 0), 0x7ffdcee88ab0) = 0
+452398 write(2</dev/null>, "== A dev memset\n", 16) = 16
+452398 write(2</dev/null>, "== A dev unmap\n", 15) = 15
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x22, 0), 0x7ffdcee8b840) = 0
+452398 write(2</dev/null>, "== A dev release\n", 17) = 17
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x29, 0x10), 0x7ffdcee8bb30) = 0
+452398 write(2</dev/null>, "== A dev addr free\n", 19) = 19
+452398 write(2</dev/null>, "== A host 1024MiB\n", 18) = 18
+452398 write(2</dev/null>, "== A host reserve\n", 18) = 18
+452398 write(2</dev/null>, "== A host create\n", 17) = 17
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee8b780) = 0
+452398 write(2</dev/null>, "== A host map\n", 14) = 14
+452398 write(2</dev/null>, "== A host set access\n", 21) = 21
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x34, 0x1c), 0x7ffdcee8b250) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x49, 0), 0x7ffdcee8aec0) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x21, 0), 0x7ffdcee88ab0) = 0
+452398 write(2</dev/null>, "== A host memset\n", 17) = 17
+452398 write(2</dev/null>, "== A host unmap\n", 16) = 16
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x22, 0), 0x7ffdcee8b840) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x29, 0x10), 0x7ffdcee8b930) = 0
+452398 write(2</dev/null>, "== A host release\n", 18) = 18
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x29, 0x10), 0x7ffdcee8bb30) = 0
+452398 write(2</dev/null>, "== A host addr free\n", 20) = 20
+452398 write(2</dev/null>, "== B reserve\n", 13) = 13
+452398 write(2</dev/null>, "== B create x4\n", 15) = 15
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee8b780) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee8b780) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee8b780) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee8b780) = 0
+452398 write(2</dev/null>, "== B map x4\n", 12) = 12
+452398 write(2</dev/null>, "== B set access whole range\n", 28) = 28
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x49, 0), 0x7ffdcee8aec0) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x21, 0), 0x7ffdcee88ab0) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x49, 0), 0x7ffdcee8aec0) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x21, 0), 0x7ffdcee88ab0) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x49, 0), 0x7ffdcee8aec0) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x21, 0), 0x7ffdcee88ab0) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x49, 0), 0x7ffdcee8aec0) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x21, 0), 0x7ffdcee88ab0) = 0
+452398 write(2</dev/null>, "== B set access again RO\n", 25) = 25
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x22, 0), 0x7ffdcee8b650) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x49, 0), 0x7ffdcee8aec0) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x21, 0), 0x7ffdcee88ab0) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x22, 0), 0x7ffdcee8b650) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x49, 0), 0x7ffdcee8aec0) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x21, 0), 0x7ffdcee88ab0) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x22, 0), 0x7ffdcee8b650) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x49, 0), 0x7ffdcee8aec0) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x21, 0), 0x7ffdcee88ab0) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x22, 0), 0x7ffdcee8b650) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x49, 0), 0x7ffdcee8aec0) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x21, 0), 0x7ffdcee88ab0) = 0
+452398 write(2</dev/null>, "== B set access again RW\n", 25) = 25
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x22, 0), 0x7ffdcee8b650) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x49, 0), 0x7ffdcee8aec0) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x21, 0), 0x7ffdcee88ab0) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x22, 0), 0x7ffdcee8b650) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x49, 0), 0x7ffdcee8aec0) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x21, 0), 0x7ffdcee88ab0) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x22, 0), 0x7ffdcee8b650) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x49, 0), 0x7ffdcee8aec0) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x21, 0), 0x7ffdcee88ab0) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x22, 0), 0x7ffdcee8b650) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x49, 0), 0x7ffdcee8aec0) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x21, 0), 0x7ffdcee88ab0) = 0
+452398 write(2</dev/null>, "== B memset\n", 12) = 12
+452398 write(2</dev/null>, "== B unmap one\n", 15) = 15
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x22, 0), 0x7ffdcee8b840) = 0
+452398 write(2</dev/null>, "== B unmap rest\n", 16) = 16
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x22, 0), 0x7ffdcee8b840) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x22, 0), 0x7ffdcee8b840) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x22, 0), 0x7ffdcee8b840) = 0
+452398 write(2</dev/null>, "== B release x4\n", 16) = 16
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x29, 0x10), 0x7ffdcee8bb30) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x29, 0x10), 0x7ffdcee8bb30) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x29, 0x10), 0x7ffdcee8bb30) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x29, 0x10), 0x7ffdcee8bb30) = 0
+452398 write(2</dev/null>, "== B addr free\n", 15) = 15
+452398 write(2</dev/null>, "== C reserve x2\n", 16) = 16
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee8b780) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x49, 0), 0x7ffdcee8aec0) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x21, 0), 0x7ffdcee88ab0) = 0
+452398 write(2</dev/null>, "== C create host\n", 17) = 17
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee8b780) = 0
+452398 write(2</dev/null>, "== C map host at tmp\n", 21) = 21
+452398 write(2</dev/null>, "== C set access tmp\n", 20) = 20
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x34, 0x1c), 0x7ffdcee8b250) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x49, 0), 0x7ffdcee8aec0) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x21, 0), 0x7ffdcee88ab0) = 0
+452398 write(2</dev/null>, "== C copy\n", 10) = 10
+452398 write(2</dev/null>, "== C unmap both\n", 16) = 16
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x22, 0), 0x7ffdcee8b840) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x22, 0), 0x7ffdcee8b840) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x29, 0x10), 0x7ffdcee8b930) = 0
+452398 write(2</dev/null>, "== C release device\n", 20) = 20
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x29, 0x10), 0x7ffdcee8bb30) = 0
+452398 write(2</dev/null>, "== C map host at va\n", 20) = 20
+452398 write(2</dev/null>, "== C set access va\n", 19) = 19
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x34, 0x1c), 0x7ffdcee8b250) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x49, 0), 0x7ffdcee8aec0) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x21, 0), 0x7ffdcee88ab0) = 0
+452398 write(2</dev/null>, "== C memset\n", 12) = 12
+452398 write(2</dev/null>, "== C teardown\n", 14) = 14
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x22, 0), 0x7ffdcee8b840) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x29, 0x10), 0x7ffdcee8b930) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x29, 0x10), 0x7ffdcee8bb30) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee8b780) = 0
+452398 write(2</dev/null>, "== D map\n", 9) = 9
+452398 write(2</dev/null>, "== D unmap before access\n", 25) = 25
+452398 write(2</dev/null>, "== D map again\n", 15) = 15
+452398 write(2</dev/null>, "== D set access\n", 16) = 16
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x49, 0), 0x7ffdcee8aec0) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x21, 0), 0x7ffdcee88ab0) = 0
+452398 write(2</dev/null>, "== D teardown\n", 14) = 14
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x22, 0), 0x7ffdcee8b840) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x29, 0x10), 0x7ffdcee8bb30) = 0
+452398 write(2</dev/null>, "== iter 1\n", 10) = 10
+452398 write(2</dev/null>, "== A dev 2MiB\n", 14) = 14
+452398 write(2</dev/null>, "== A dev reserve\n", 17) = 17
+452398 write(2</dev/null>, "== A dev create\n", 16) = 16
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee8b780) = 0
+452398 write(2</dev/null>, "== A dev map\n", 13) = 13
+452398 write(2</dev/null>, "== A dev set access\n", 20) = 20
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x49, 0), 0x7ffdcee8aec0) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x21, 0), 0x7ffdcee88ab0) = 0
+452398 write(2</dev/null>, "== A dev memset\n", 16) = 16
+452398 write(2</dev/null>, "== A dev unmap\n", 15) = 15
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x22, 0), 0x7ffdcee8b840) = 0
+452398 write(2</dev/null>, "== A dev release\n", 17) = 17
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x29, 0x10), 0x7ffdcee8bb30) = 0
+452398 write(2</dev/null>, "== A dev addr free\n", 19) = 19
+452398 write(2</dev/null>, "== A host 2MiB\n", 15) = 15
+452398 write(2</dev/null>, "== A host reserve\n", 18) = 18
+452398 write(2</dev/null>, "== A host create\n", 17) = 17
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee8b780) = 0
+452398 write(2</dev/null>, "== A host map\n", 14) = 14
+452398 write(2</dev/null>, "== A host set access\n", 21) = 21
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x34, 0x1c), 0x7ffdcee8b250) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x49, 0), 0x7ffdcee8aec0) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x21, 0), 0x7ffdcee88ab0) = 0
+452398 write(2</dev/null>, "== A host memset\n", 17) = 17
+452398 write(2</dev/null>, "== A host unmap\n", 16) = 16
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x22, 0), 0x7ffdcee8b840) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x29, 0x10), 0x7ffdcee8b930) = 0
+452398 write(2</dev/null>, "== A host release\n", 18) = 18
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x29, 0x10), 0x7ffdcee8bb30) = 0
+452398 write(2</dev/null>, "== A host addr free\n", 20) = 20
+452398 write(2</dev/null>, "== A dev 64MiB\n", 15) = 15
+452398 write(2</dev/null>, "== A dev reserve\n", 17) = 17
+452398 write(2</dev/null>, "== A dev create\n", 16) = 16
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee8b780) = 0
+452398 write(2</dev/null>, "== A dev map\n", 13) = 13
+452398 write(2</dev/null>, "== A dev set access\n", 20) = 20
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x49, 0), 0x7ffdcee8aec0) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x21, 0), 0x7ffdcee88ab0) = 0
+452398 write(2</dev/null>, "== A dev memset\n", 16) = 16
+452398 write(2</dev/null>, "== A dev unmap\n", 15) = 15
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x22, 0), 0x7ffdcee8b840) = 0
+452398 write(2</dev/null>, "== A dev release\n", 17) = 17
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x29, 0x10), 0x7ffdcee8bb30) = 0
+452398 write(2</dev/null>, "== A dev addr free\n", 19) = 19
+452398 write(2</dev/null>, "== A host 64MiB\n", 16) = 16
+452398 write(2</dev/null>, "== A host reserve\n", 18) = 18
+452398 write(2</dev/null>, "== A host create\n", 17) = 17
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee8b780) = 0
+452398 write(2</dev/null>, "== A host map\n", 14) = 14
+452398 write(2</dev/null>, "== A host set access\n", 21) = 21
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x34, 0x1c), 0x7ffdcee8b250) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x49, 0), 0x7ffdcee8aec0) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x21, 0), 0x7ffdcee88ab0) = 0
+452398 write(2</dev/null>, "== A host memset\n", 17) = 17
+452398 write(2</dev/null>, "== A host unmap\n", 16) = 16
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x22, 0), 0x7ffdcee8b840) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x29, 0x10), 0x7ffdcee8b930) = 0
+452398 write(2</dev/null>, "== A host release\n", 18) = 18
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x29, 0x10), 0x7ffdcee8bb30) = 0
+452398 write(2</dev/null>, "== A host addr free\n", 20) = 20
+452398 write(2</dev/null>, "== A dev 1024MiB\n", 17) = 17
+452398 write(2</dev/null>, "== A dev reserve\n", 17) = 17
+452398 write(2</dev/null>, "== A dev create\n", 16) = 16
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee8b780) = 0
+452398 write(2</dev/null>, "== A dev map\n", 13) = 13
+452398 write(2</dev/null>, "== A dev set access\n", 20) = 20
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x49, 0), 0x7ffdcee8aec0) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x21, 0), 0x7ffdcee88ab0) = 0
+452398 write(2</dev/null>, "== A dev memset\n", 16) = 16
+452398 write(2</dev/null>, "== A dev unmap\n", 15) = 15
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x22, 0), 0x7ffdcee8b840) = 0
+452398 write(2</dev/null>, "== A dev release\n", 17) = 17
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x29, 0x10), 0x7ffdcee8bb30) = 0
+452398 write(2</dev/null>, "== A dev addr free\n", 19) = 19
+452398 write(2</dev/null>, "== A host 1024MiB\n", 18) = 18
+452398 write(2</dev/null>, "== A host reserve\n", 18) = 18
+452398 write(2</dev/null>, "== A host create\n", 17) = 17
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee8b780) = 0
+452398 write(2</dev/null>, "== A host map\n", 14) = 14
+452398 write(2</dev/null>, "== A host set access\n", 21) = 21
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x34, 0x1c), 0x7ffdcee8b250) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x49, 0), 0x7ffdcee8aec0) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x21, 0), 0x7ffdcee88ab0) = 0
+452398 write(2</dev/null>, "== A host memset\n", 17) = 17
+452398 write(2</dev/null>, "== A host unmap\n", 16) = 16
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x22, 0), 0x7ffdcee8b840) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x29, 0x10), 0x7ffdcee8b930) = 0
+452398 write(2</dev/null>, "== A host release\n", 18) = 18
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x29, 0x10), 0x7ffdcee8bb30) = 0
+452398 write(2</dev/null>, "== A host addr free\n", 20) = 20
+452398 write(2</dev/null>, "== B reserve\n", 13) = 13
+452398 write(2</dev/null>, "== B create x4\n", 15) = 15
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee8b780) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee8b780) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee8b780) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee8b780) = 0
+452398 write(2</dev/null>, "== B map x4\n", 12) = 12
+452398 write(2</dev/null>, "== B set access whole range\n", 28) = 28
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x49, 0), 0x7ffdcee8aec0) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x21, 0), 0x7ffdcee88ab0) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x49, 0), 0x7ffdcee8aec0) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x21, 0), 0x7ffdcee88ab0) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x49, 0), 0x7ffdcee8aec0) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x21, 0), 0x7ffdcee88ab0) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x49, 0), 0x7ffdcee8aec0) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x21, 0), 0x7ffdcee88ab0) = 0
+452398 write(2</dev/null>, "== B set access again RO\n", 25) = 25
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x22, 0), 0x7ffdcee8b650) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x49, 0), 0x7ffdcee8aec0) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x21, 0), 0x7ffdcee88ab0) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x22, 0), 0x7ffdcee8b650) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x49, 0), 0x7ffdcee8aec0) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x21, 0), 0x7ffdcee88ab0) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x22, 0), 0x7ffdcee8b650) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x49, 0), 0x7ffdcee8aec0) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x21, 0), 0x7ffdcee88ab0) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x22, 0), 0x7ffdcee8b650) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x49, 0), 0x7ffdcee8aec0) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x21, 0), 0x7ffdcee88ab0) = 0
+452398 write(2</dev/null>, "== B set access again RW\n", 25) = 25
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x22, 0), 0x7ffdcee8b650) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x49, 0), 0x7ffdcee8aec0) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x21, 0), 0x7ffdcee88ab0) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x22, 0), 0x7ffdcee8b650) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x49, 0), 0x7ffdcee8aec0) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x21, 0), 0x7ffdcee88ab0) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x22, 0), 0x7ffdcee8b650) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x49, 0), 0x7ffdcee8aec0) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x21, 0), 0x7ffdcee88ab0) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x22, 0), 0x7ffdcee8b650) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x49, 0), 0x7ffdcee8aec0) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x21, 0), 0x7ffdcee88ab0) = 0
+452398 write(2</dev/null>, "== B memset\n", 12) = 12
+452398 write(2</dev/null>, "== B unmap one\n", 15) = 15
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x22, 0), 0x7ffdcee8b840) = 0
+452398 write(2</dev/null>, "== B unmap rest\n", 16) = 16
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x22, 0), 0x7ffdcee8b840) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x22, 0), 0x7ffdcee8b840) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x22, 0), 0x7ffdcee8b840) = 0
+452398 write(2</dev/null>, "== B release x4\n", 16) = 16
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x29, 0x10), 0x7ffdcee8bb30) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x29, 0x10), 0x7ffdcee8bb30) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x29, 0x10), 0x7ffdcee8bb30) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x29, 0x10), 0x7ffdcee8bb30) = 0
+452398 write(2</dev/null>, "== B addr free\n", 15) = 15
+452398 write(2</dev/null>, "== C reserve x2\n", 16) = 16
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee8b780) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x49, 0), 0x7ffdcee8aec0) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x21, 0), 0x7ffdcee88ab0) = 0
+452398 write(2</dev/null>, "== C create host\n", 17) = 17
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee8b780) = 0
+452398 write(2</dev/null>, "== C map host at tmp\n", 21) = 21
+452398 write(2</dev/null>, "== C set access tmp\n", 20) = 20
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x34, 0x1c), 0x7ffdcee8b250) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x49, 0), 0x7ffdcee8aec0) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x21, 0), 0x7ffdcee88ab0) = 0
+452398 write(2</dev/null>, "== C copy\n", 10) = 10
+452398 write(2</dev/null>, "== C unmap both\n", 16) = 16
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x22, 0), 0x7ffdcee8b840) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x22, 0), 0x7ffdcee8b840) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x29, 0x10), 0x7ffdcee8b930) = 0
+452398 write(2</dev/null>, "== C release device\n", 20) = 20
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x29, 0x10), 0x7ffdcee8bb30) = 0
+452398 write(2</dev/null>, "== C map host at va\n", 20) = 20
+452398 write(2</dev/null>, "== C set access va\n", 19) = 19
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x34, 0x1c), 0x7ffdcee8b250) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x49, 0), 0x7ffdcee8aec0) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x21, 0), 0x7ffdcee88ab0) = 0
+452398 write(2</dev/null>, "== C memset\n", 12) = 12
+452398 write(2</dev/null>, "== C teardown\n", 14) = 14
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x22, 0), 0x7ffdcee8b840) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x29, 0x10), 0x7ffdcee8b930) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x29, 0x10), 0x7ffdcee8bb30) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee8b780) = 0
+452398 write(2</dev/null>, "== D map\n", 9) = 9
+452398 write(2</dev/null>, "== D unmap before access\n", 25) = 25
+452398 write(2</dev/null>, "== D map again\n", 15) = 15
+452398 write(2</dev/null>, "== D set access\n", 16) = 16
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x49, 0), 0x7ffdcee8aec0) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x21, 0), 0x7ffdcee88ab0) = 0
+452398 write(2</dev/null>, "== D teardown\n", 14) = 14
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x22, 0), 0x7ffdcee8b840) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x29, 0x10), 0x7ffdcee8bb30) = 0
+452398 write(2</dev/null>, "== iter 2\n", 10) = 10
+452398 write(2</dev/null>, "== A dev 2MiB\n", 14) = 14
+452398 write(2</dev/null>, "== A dev reserve\n", 17) = 17
+452398 write(2</dev/null>, "== A dev create\n", 16) = 16
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee8b780) = 0
+452398 write(2</dev/null>, "== A dev map\n", 13) = 13
+452398 write(2</dev/null>, "== A dev set access\n", 20) = 20
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x49, 0), 0x7ffdcee8aec0) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x21, 0), 0x7ffdcee88ab0) = 0
+452398 write(2</dev/null>, "== A dev memset\n", 16) = 16
+452398 write(2</dev/null>, "== A dev unmap\n", 15) = 15
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x22, 0), 0x7ffdcee8b840) = 0
+452398 write(2</dev/null>, "== A dev release\n", 17) = 17
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x29, 0x10), 0x7ffdcee8bb30) = 0
+452398 write(2</dev/null>, "== A dev addr free\n", 19) = 19
+452398 write(2</dev/null>, "== A host 2MiB\n", 15) = 15
+452398 write(2</dev/null>, "== A host reserve\n", 18) = 18
+452398 write(2</dev/null>, "== A host create\n", 17) = 17
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee8b780) = 0
+452398 write(2</dev/null>, "== A host map\n", 14) = 14
+452398 write(2</dev/null>, "== A host set access\n", 21) = 21
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x34, 0x1c), 0x7ffdcee8b250) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x49, 0), 0x7ffdcee8aec0) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x21, 0), 0x7ffdcee88ab0) = 0
+452398 write(2</dev/null>, "== A host memset\n", 17) = 17
+452398 write(2</dev/null>, "== A host unmap\n", 16) = 16
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x22, 0), 0x7ffdcee8b840) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x29, 0x10), 0x7ffdcee8b930) = 0
+452398 write(2</dev/null>, "== A host release\n", 18) = 18
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x29, 0x10), 0x7ffdcee8bb30) = 0
+452398 write(2</dev/null>, "== A host addr free\n", 20) = 20
+452398 write(2</dev/null>, "== A dev 64MiB\n", 15) = 15
+452398 write(2</dev/null>, "== A dev reserve\n", 17) = 17
+452398 write(2</dev/null>, "== A dev create\n", 16) = 16
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee8b780) = 0
+452398 write(2</dev/null>, "== A dev map\n", 13) = 13
+452398 write(2</dev/null>, "== A dev set access\n", 20) = 20
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x49, 0), 0x7ffdcee8aec0) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x21, 0), 0x7ffdcee88ab0) = 0
+452398 write(2</dev/null>, "== A dev memset\n", 16) = 16
+452398 write(2</dev/null>, "== A dev unmap\n", 15) = 15
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x22, 0), 0x7ffdcee8b840) = 0
+452398 write(2</dev/null>, "== A dev release\n", 17) = 17
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x29, 0x10), 0x7ffdcee8bb30) = 0
+452398 write(2</dev/null>, "== A dev addr free\n", 19) = 19
+452398 write(2</dev/null>, "== A host 64MiB\n", 16) = 16
+452398 write(2</dev/null>, "== A host reserve\n", 18) = 18
+452398 write(2</dev/null>, "== A host create\n", 17) = 17
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee8b780) = 0
+452398 write(2</dev/null>, "== A host map\n", 14) = 14
+452398 write(2</dev/null>, "== A host set access\n", 21) = 21
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x34, 0x1c), 0x7ffdcee8b250) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x49, 0), 0x7ffdcee8aec0) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x21, 0), 0x7ffdcee88ab0) = 0
+452398 write(2</dev/null>, "== A host memset\n", 17) = 17
+452398 write(2</dev/null>, "== A host unmap\n", 16) = 16
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x22, 0), 0x7ffdcee8b840) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x29, 0x10), 0x7ffdcee8b930) = 0
+452398 write(2</dev/null>, "== A host release\n", 18) = 18
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x29, 0x10), 0x7ffdcee8bb30) = 0
+452398 write(2</dev/null>, "== A host addr free\n", 20) = 20
+452398 write(2</dev/null>, "== A dev 1024MiB\n", 17) = 17
+452398 write(2</dev/null>, "== A dev reserve\n", 17) = 17
+452398 write(2</dev/null>, "== A dev create\n", 16) = 16
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee8b780) = 0
+452398 write(2</dev/null>, "== A dev map\n", 13) = 13
+452398 write(2</dev/null>, "== A dev set access\n", 20) = 20
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x49, 0), 0x7ffdcee8aec0) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x21, 0), 0x7ffdcee88ab0) = 0
+452398 write(2</dev/null>, "== A dev memset\n", 16) = 16
+452398 write(2</dev/null>, "== A dev unmap\n", 15) = 15
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x22, 0), 0x7ffdcee8b840) = 0
+452398 write(2</dev/null>, "== A dev release\n", 17) = 17
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x29, 0x10), 0x7ffdcee8bb30) = 0
+452398 write(2</dev/null>, "== A dev addr free\n", 19) = 19
+452398 write(2</dev/null>, "== A host 1024MiB\n", 18) = 18
+452398 write(2</dev/null>, "== A host reserve\n", 18) = 18
+452398 write(2</dev/null>, "== A host create\n", 17) = 17
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee8b780) = 0
+452398 write(2</dev/null>, "== A host map\n", 14) = 14
+452398 write(2</dev/null>, "== A host set access\n", 21) = 21
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x34, 0x1c), 0x7ffdcee8b250) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x49, 0), 0x7ffdcee8aec0) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x21, 0), 0x7ffdcee88ab0) = 0
+452398 write(2</dev/null>, "== A host memset\n", 17) = 17
+452398 write(2</dev/null>, "== A host unmap\n", 16) = 16
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x22, 0), 0x7ffdcee8b840) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x29, 0x10), 0x7ffdcee8b930) = 0
+452398 write(2</dev/null>, "== A host release\n", 18) = 18
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x29, 0x10), 0x7ffdcee8bb30) = 0
+452398 write(2</dev/null>, "== A host addr free\n", 20) = 20
+452398 write(2</dev/null>, "== B reserve\n", 13) = 13
+452398 write(2</dev/null>, "== B create x4\n", 15) = 15
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee8b780) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee8b780) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee8b780) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee8b780) = 0
+452398 write(2</dev/null>, "== B map x4\n", 12) = 12
+452398 write(2</dev/null>, "== B set access whole range\n", 28) = 28
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x49, 0), 0x7ffdcee8aec0) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x21, 0), 0x7ffdcee88ab0) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x49, 0), 0x7ffdcee8aec0) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x21, 0), 0x7ffdcee88ab0) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x49, 0), 0x7ffdcee8aec0) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x21, 0), 0x7ffdcee88ab0) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x49, 0), 0x7ffdcee8aec0) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x21, 0), 0x7ffdcee88ab0) = 0
+452398 write(2</dev/null>, "== B set access again RO\n", 25) = 25
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x22, 0), 0x7ffdcee8b650) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x49, 0), 0x7ffdcee8aec0) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x21, 0), 0x7ffdcee88ab0) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x22, 0), 0x7ffdcee8b650) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x49, 0), 0x7ffdcee8aec0) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x21, 0), 0x7ffdcee88ab0) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x22, 0), 0x7ffdcee8b650) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x49, 0), 0x7ffdcee8aec0) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x21, 0), 0x7ffdcee88ab0) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x22, 0), 0x7ffdcee8b650) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x49, 0), 0x7ffdcee8aec0) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x21, 0), 0x7ffdcee88ab0) = 0
+452398 write(2</dev/null>, "== B set access again RW\n", 25) = 25
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x22, 0), 0x7ffdcee8b650) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x49, 0), 0x7ffdcee8aec0) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x21, 0), 0x7ffdcee88ab0) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x22, 0), 0x7ffdcee8b650) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x49, 0), 0x7ffdcee8aec0) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x21, 0), 0x7ffdcee88ab0) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x22, 0), 0x7ffdcee8b650) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x49, 0), 0x7ffdcee8aec0) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x21, 0), 0x7ffdcee88ab0) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x22, 0), 0x7ffdcee8b650) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x49, 0), 0x7ffdcee8aec0) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x21, 0), 0x7ffdcee88ab0) = 0
+452398 write(2</dev/null>, "== B memset\n", 12) = 12
+452398 write(2</dev/null>, "== B unmap one\n", 15) = 15
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x22, 0), 0x7ffdcee8b840) = 0
+452398 write(2</dev/null>, "== B unmap rest\n", 16) = 16
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x22, 0), 0x7ffdcee8b840) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x22, 0), 0x7ffdcee8b840) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x22, 0), 0x7ffdcee8b840) = 0
+452398 write(2</dev/null>, "== B release x4\n", 16) = 16
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x29, 0x10), 0x7ffdcee8bb30) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x29, 0x10), 0x7ffdcee8bb30) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x29, 0x10), 0x7ffdcee8bb30) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x29, 0x10), 0x7ffdcee8bb30) = 0
+452398 write(2</dev/null>, "== B addr free\n", 15) = 15
+452398 write(2</dev/null>, "== C reserve x2\n", 16) = 16
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee8b780) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x49, 0), 0x7ffdcee8aec0) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x21, 0), 0x7ffdcee88ab0) = 0
+452398 write(2</dev/null>, "== C create host\n", 17) = 17
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee8b780) = 0
+452398 write(2</dev/null>, "== C map host at tmp\n", 21) = 21
+452398 write(2</dev/null>, "== C set access tmp\n", 20) = 20
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x34, 0x1c), 0x7ffdcee8b250) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x49, 0), 0x7ffdcee8aec0) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x21, 0), 0x7ffdcee88ab0) = 0
+452398 write(2</dev/null>, "== C copy\n", 10) = 10
+452398 write(2</dev/null>, "== C unmap both\n", 16) = 16
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x22, 0), 0x7ffdcee8b840) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x22, 0), 0x7ffdcee8b840) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x29, 0x10), 0x7ffdcee8b930) = 0
+452398 write(2</dev/null>, "== C release device\n", 20) = 20
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x29, 0x10), 0x7ffdcee8bb30) = 0
+452398 write(2</dev/null>, "== C map host at va\n", 20) = 20
+452398 write(2</dev/null>, "== C set access va\n", 19) = 19
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x34, 0x1c), 0x7ffdcee8b250) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x49, 0), 0x7ffdcee8aec0) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x21, 0), 0x7ffdcee88ab0) = 0
+452398 write(2</dev/null>, "== C memset\n", 12) = 12
+452398 write(2</dev/null>, "== C teardown\n", 14) = 14
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x22, 0), 0x7ffdcee8b840) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x29, 0x10), 0x7ffdcee8b930) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x29, 0x10), 0x7ffdcee8bb30) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x2b, 0x30), 0x7ffdcee8b780) = 0
+452398 write(2</dev/null>, "== D map\n", 9) = 9
+452398 write(2</dev/null>, "== D unmap before access\n", 25) = 25
+452398 write(2</dev/null>, "== D map again\n", 15) = 15
+452398 write(2</dev/null>, "== D set access\n", 16) = 16
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x49, 0), 0x7ffdcee8aec0) = 0
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x21, 0), 0x7ffdcee88ab0) = 0
+452398 write(2</dev/null>, "== D teardown\n", 14) = 14
+452398 ioctl(9</dev/nvidia-uvm>, _IOC(_IOC_NONE, 0, 0x22, 0), 0x7ffdcee8b840) = 0
+452398 ioctl(8</dev/nvidiactl>, _IOC(_IOC_READ|_IOC_WRITE, 0x46, 0x29, 0x10), 0x7ffdcee8bb30) = 0
+452398 write(2</dev/null>, "== done\n", 8) = 8
+452403 +++ exited with 0 +++
+452399 +++ exited with 0 +++
+452404 +++ exited with 0 +++
+452398 +++ exited with 0 +++

@@ -40,7 +40,7 @@ Primitive & Driver calls & Effect \\
 \begin{figure}[!ht]
 \centering
 \resizebox{\linewidth}{!}{\input{figures/vmm-flow.tex}}
-\caption{\textbf{The VMM calls of the first design.} Rows are layers, from our code down to host memory, and columns are three mechanisms: reserve, map a chunk, and a GPU read of a host chunk; \cref{sec:tr-flaw} covers remap. Numbers give the order of the calls within a column. The work shown in the kernel driver is our model of what each call does, not taken from the driver source.}
+\caption{\textbf{The VMM calls of the first design.} Rows are layers, from our code down to host memory, and columns are three mechanisms: reserve, map a chunk, and a GPU read of a host chunk; \cref{sec:tr-flaw} covers remap. Numbers give the order of the calls within a column. The kernel-driver row follows our system-call trace of each call (\cref{fig:bg-vmm-arch}).}
 \label{fig:tr-flow}
 \end{figure}
 

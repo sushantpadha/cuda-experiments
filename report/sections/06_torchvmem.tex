@@ -80,7 +80,7 @@ for i, layer in enumerate(layers):
 
 We keep the division of work from \libvmem (\cref{sec:lv-design}). The allocator, which PyTorch calls, decides how tensors map to chunks, keeps freed memory in its cache, and orders the reuse of memory across streams. The backend knows nothing about tensors, caching or streams. It creates and destroys chunks, moves a chunk between VRAM and host memory, and, for \code{vmem}, asks \vmemd where a new chunk should go. Our additions, \code{evict} and \code{prefetch}, sit in the allocator: each one waits until the tensor is idle and then asks the backend to move its chunk.
 
-The allocator keeps the two pools of \libvmem (\cref{sec:lv-impl}): a tensor of up to \SI{1}{\mebi\byte} takes a slot in a shared chunk and never moves, and a larger tensor gets its own chunk, which can move. Unlike PyTorch's allocator, it never splits a large chunk between tensors. It adds a cache.
+The allocator keeps the two pools of \libvmem (\cref{sec:lv-data}): a tensor of up to \SI{1}{\mebi\byte} takes a slot in a shared chunk and never moves, and a larger tensor gets its own chunk, which can move. Unlike PyTorch's allocator, it never splits a large chunk between tensors. It adds a cache.
 
 \begin{itemize}
   \item A freed block goes to a cache keyed by size, and the next tensor of that size takes it. As in PyTorch, freeing a tensor only returns its block to the cache, and the chunk goes back to the backend only when the allocator destroys the block. The cache holds a bounded amount of large blocks. % \SI{512}{\mebi\byte} by default
@@ -185,7 +185,12 @@ The \code{vmem} backend pins host memory on every evict. Each evict creates a ne
 \subsection{Evaluation}
 \label{sec:tv-eval}
 
-\paragraph{Overview.} We ask two questions. Can a program that does not fit in VRAM run as fast as hand-written offload in PyTorch when it moves tensors with our calls (objective 3)? And how much host memory does each approach use? We answer them with inference over a chain of large layers, which runs the same operations in every pass and reads its weights in a fixed order. \Cref{sec:next-rule} extends this to training and other workloads.
+\paragraph{Overview.} The evaluation answers three questions.
+\begin{itemize}
+  \item[\textbf{Q1}] Can a program that does not fit in VRAM run as fast as hand-written offload in PyTorch when it moves tensors with our calls (objective 3)?
+  \item[\textbf{Q2}] How much host memory does each approach use?
+  \item[\textbf{Q3}] How much do the hints and the host pool each contribute?
+\end{itemize} We answer them with inference over a chain of large layers, which runs the same operations in every pass and reads its weights in a fixed order. \Cref{sec:next-rule} extends this to training and other workloads.
 
 \paragraph{Setup.} We ran on the laptop described in \cref{app:setup}. Each configuration ran 4 times, and runs of one configuration differed by less than 2\%; we report medians. Unit tests check allocation, reuse across streams and moves on all three backends. \Cref{app:repo} lists the tests and the benchmark scripts.
 
@@ -286,9 +291,9 @@ Configuration & Time per pass & Relative to reference & Peak DRAM \\
 
 \begin{itemize}
   \item The reference reached 18.0~TFLOP/s. Its copies of \SI{3.3}{\gibi\byte} per pass take about \SI{0.27}{\second} at the host read rate of about \SI{13}{\giga\byte\per\second} that we measured, well inside a \SI{1.96}{\second} pass. Compute therefore bounds its time.
-  \item With hints and the pool, \code{vmem} came within about 1\% of the reference and tied \code{uvm} with hints; the pool removed the 11\% gap. Its peak DRAM stayed at \SI{3.9}{\gibi\byte}, the same as the reference and without the pool, because each handle that a prefetch releases is taken by the next evict. \code{uvm} with hints used \SI{6.5}{\gibi\byte}.
-  \item Hints made \code{vmem} 5.1 times faster and \code{uvm} 1.9 times faster.
-  \item Without hints, \code{vmem} was 5.8 times slower than the reference. It kept 21 layers in host memory, and each pass spent about \SI{0.44}{\second} per host layer.
+  \item \textbf{(Q1, Q2)} With hints and the pool, \code{vmem} came within about 1\% of the reference and tied \code{uvm} with hints; the pool removed the 11\% gap. Its peak DRAM stayed at \SI{3.9}{\gibi\byte}, the same as the reference and without the pool, because each handle that a prefetch releases is taken by the next evict. \code{uvm} with hints used \SI{6.5}{\gibi\byte}.
+  \item \textbf{(Q3)} Hints made \code{vmem} 5.1 times faster and \code{uvm} 1.9 times faster.
+  \item \textbf{(Q3)} Without hints, \code{vmem} was 5.8 times slower than the reference. It kept 21 layers in host memory, and each pass spent about \SI{0.44}{\second} per host layer.
   \item When the model fits in VRAM (\SI{4}{\gibi\byte}, with a new output tensor per layer), PyTorch's allocator and \torchvmem on \code{vmem} and \code{uvm} all ran at \SI{0.712}{\second} per pass, and \torchvmem peaked about \SI{250}{\mebi\byte} lower in VRAM.
   % We ran this test with the desktop on and the GPU clock unlocked.
 \end{itemize}
@@ -313,7 +318,7 @@ Configuration & Time per pass & Relative to reference & Peak DRAM \\
 % ---- memory beyond VRAM ----
 \multirow{2}{=}{\textbf{Utilizing device \& host memory}} &
 \procell\cellitems{\item Tensors that do not fit spill to host memory, so the program keeps running, without OOM.
-\item \code{uvm} runs on the naive code (no changes), \code{vmem}+hints runs within 1\% of the reference.} &
+\item \code{uvm} runs on the naive code (no changes), \code{vmem}+pool+hints runs within 1\% of the reference.} &
 \procell\cellitems{\item A naive PyTorch implementation would crash (OOM) while DRAM is unused.} \\
 \midrule
 % ---- moving data ----
