@@ -11,7 +11,7 @@ Scratch experiments that led to `primitives/` and `libvmem/`. Results here are p
 | `ctx-overhead/` | VRAM taken by one process's CUDA context (lazy, eager, MPS) |
 | `lookups/2A/` | probes for compute sharing: time slicing vs. MPS vs. green contexts, and VMM behavior under each |
 | `lookups/2B/` | probes for eviction signals without hardware access bits: launch-argument scanning, slowdown, block hashing |
-| `pytorch-vmm-study/` | notes on how PyTorch's caching allocator uses VMM (`expandable_segments`); no code |
+| `pytorch-vmm-study/` | how PyTorch's caching allocator uses VMM (`expandable_segments`): a source study guide and a notebook with three off-vs-on experiments |
 | `warmups/` | CUDA warm-up programs: device properties (`props.cu`, output in `props.txt`), vector add with pinned memory (`vecAdd/manual.cu`) and with managed memory plus optional prefetch (`vecAdd/uvm.cu`), matrix transpose with and without shared memory (`transpose/transpose.cu`), a managed-memory sanity check (`test.cu`) |
 | `are-we-dead/` | checks what happens when a kernel writes a read-only VMM mapping, reads a `PROT_NONE` mapping, or reads a reserved but unmapped range |
 

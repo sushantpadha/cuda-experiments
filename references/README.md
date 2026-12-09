@@ -31,6 +31,7 @@ Documentation and literature used by the project. PDFs are kept locally in this 
 |---|---|
 | `CUDACachingAllocator-v2.14.0.cpp` | PyTorch v2.14.0, `c10/cuda/CUDACachingAllocator.cpp` |
 | `CUDAPluggableAllocator-v2.14.0.cpp` | PyTorch v2.14.0, `torch/csrc/cuda/CUDAPluggableAllocator.cpp` |
+| `CUDACachingAllocator-main-2026-09.cpp` | PyTorch `main` around 2026-09-23 (commit not recorded), `c10/cuda/CUDACachingAllocator.cpp`; the line numbers in `experiments/pytorch-vmm-study/STUDY-GUIDE.md` refer to it |
 | `AllocatorConfig-v2.14.0.h` | PyTorch v2.14.0, `c10/core/AllocatorConfig.h` |
 | `uvm_va_block-580.178.04.h` | NVIDIA open GPU kernel modules 580.178.04, `kernel-open/nvidia-uvm/uvm_va_block.h` |
 
