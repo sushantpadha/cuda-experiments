@@ -102,6 +102,8 @@ primitives/logs/
 # Internal working files (kept locally, not published)
 # -------------------------
 CLAUDE.md
+AGENTS.md
+.agents/
 TRACKER.md
 IDEA.md
 notes/artifacts/
@@ -111,3 +113,4 @@ report/changes.md
 libvmem/torch/NEXT.md
 experiments/dbg/
 libvmem/torch/bench/results/try/
+.agents/memory/local/
